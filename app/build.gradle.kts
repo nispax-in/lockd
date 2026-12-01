@@ -42,7 +42,7 @@ kotlin {
 
 dependencies {
     // Compose 1.11.x is the latest stable line before Compose 1.12 requires API 37 / AGP 9.1+.
-    val composeBom = platform("androidx.compose:compose-bom:2026.07.00")
+    val composeBom = platform("androidx.compose:compose-bom:2026.06.01")
     implementation(composeBom)
     androidTestImplementation(composeBom)
     implementation("androidx.activity:activity-compose:1.13.0")
