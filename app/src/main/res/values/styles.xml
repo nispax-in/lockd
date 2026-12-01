@@ -1,0 +1,18 @@
+<resources>
+    <style name="Theme.Lockd" parent="android:style/Theme.Material.Light.NoActionBar">
+        <item name="android:fontFamily">sans</item>
+        <item name="android:windowLightStatusBar">false</item>
+        <item name="android:statusBarColor">#08090B</item>
+        <item name="android:navigationBarColor">#08090B</item>
+        <item name="android:windowLightNavigationBar">false</item>
+        <item name="android:windowActionModeOverlay">true</item>
+        <item name="android:colorAccent">#E7E7EA</item>
+        <item name="android:windowBackground">#08090B</item>
+    </style>
+    <style name="Theme.Lockd.Lock" parent="Theme.Lockd">
+        <item name="android:windowIsTranslucent">false</item>
+        <item name="android:windowNoTitle">true</item>
+        <item name="android:windowActionBar">false</item>
+        <item name="android:windowBackground">#08090B</item>
+    </style>
+</resources>

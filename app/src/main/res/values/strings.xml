@@ -1,0 +1,4 @@
+<resources>
+    <string name="app_name">Lockd</string>
+    <string name="accessibility_service_description">Detects which app is opened so Lockd can display its lock screen for apps you choose. Lockd does not read screen text or window content.</string>
+</resources>

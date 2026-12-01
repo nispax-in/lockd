@@ -1,0 +1,297 @@
+package com.nispax.lockd.ui
+
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Lock
+import androidx.compose.material.icons.outlined.LockOpen
+import androidx.compose.material.icons.outlined.Search
+import androidx.compose.material3.Button
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.Checkbox
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.core.graphics.drawable.toBitmap
+import com.nispax.lockd.LockdViewModel
+import com.nispax.lockd.MainUiState
+import com.nispax.lockd.data.LaunchableApp
+import com.nispax.lockd.ui.background.VelvetHazeBackground
+
+@Composable
+fun MainScreen(
+    viewModel: LockdViewModel,
+    onOpenAccessibilitySettings: () -> Unit
+) {
+    val state by viewModel.state.collectAsStateWithLifecycle()
+    Surface(Modifier.fillMaxSize(), color = Color(0xFF08090B)) {
+        Box(Modifier.fillMaxSize()) {
+            VelvetHazeBackground(Modifier.fillMaxSize())
+            Box(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing).imePadding()) {
+                if (!state.settings.hasPin) {
+                    PinSetupScreen(onCreatePin = viewModel::setPin)
+                } else {
+                    AppProtectionScreen(
+                        state = state,
+                        onAcceptDisclosure = viewModel::acceptDisclosure,
+                        onSetLocked = viewModel::setLocked,
+                        onSetProtection = viewModel::setProtection,
+                        onRevokeConsent = viewModel::revokeMonitoringConsent,
+                        onOpenAccessibilitySettings = onOpenAccessibilitySettings
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun PinSetupScreen(onCreatePin: (String) -> Unit) {
+    var pin by remember { mutableStateOf("") }
+    var confirmation by remember { mutableStateOf("") }
+    var error by remember { mutableStateOf<String?>(null) }
+    Column(
+        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 28.dp),
+        verticalArrangement = Arrangement.Center
+    ) {
+        BrandMark()
+        Spacer(Modifier.height(34.dp))
+        Text("Set your Lockd PIN", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.SemiBold)
+        Spacer(Modifier.height(8.dp))
+        Text("This is separate from your phone’s screen-lock PIN.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Spacer(Modifier.height(24.dp))
+        OutlinedTextField(
+            value = pin, onValueChange = { pin = it.filter { char -> char in '0'..'9' }.take(12); error = null },
+            modifier = Modifier.fillMaxWidth(), label = { Text("New PIN") }, singleLine = true,
+            visualTransformation = PasswordVisualTransformation(), keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword)
+        )
+        Spacer(Modifier.height(12.dp))
+        OutlinedTextField(
+            value = confirmation, onValueChange = { confirmation = it.filter { char -> char in '0'..'9' }.take(12); error = null },
+            modifier = Modifier.fillMaxWidth(), label = { Text("Confirm PIN") }, singleLine = true,
+            visualTransformation = PasswordVisualTransformation(), keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword)
+        )
+        error?.let { Text(it, color = Color(0xFFE18B8B), modifier = Modifier.padding(top = 10.dp)) }
+        Spacer(Modifier.height(22.dp))
+        Button(
+            onClick = {
+                when {
+                    pin.length !in 4..12 -> error = "Choose a PIN between 4 and 12 digits."
+                    pin != confirmation -> error = "The PINs do not match."
+                    else -> onCreatePin(pin)
+                }
+            }, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp), shape = RoundedCornerShape(14.dp)
+        ) { Text("Create PIN") }
+        Spacer(Modifier.height(12.dp))
+        Text("Your PIN is stored as a salted PBKDF2 verifier, not as readable text.", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp)
+    }
+}
+
+@Composable
+private fun AppProtectionScreen(
+    state: MainUiState,
+    onAcceptDisclosure: () -> Unit,
+    onSetLocked: (String, Boolean) -> Unit,
+    onSetProtection: (Boolean) -> Unit,
+    onRevokeConsent: () -> Unit,
+    onOpenAccessibilitySettings: () -> Unit
+) {
+    var search by remember { mutableStateOf("") }
+    var disclosureChecked by remember(state.settings.disclosureAccepted) { mutableStateOf(state.settings.disclosureAccepted) }
+    val canConfigure = state.settings.hasPin && state.settings.disclosureAccepted && state.accessibilityEnabled
+    val filteredApps = remember(state.apps, search) {
+        if (search.isBlank()) state.apps else state.apps.filter {
+            it.label.contains(search, ignoreCase = true) || it.packageName.contains(search, ignoreCase = true)
+        }
+    }
+
+    Column(Modifier.fillMaxSize()) {
+        Column(Modifier.padding(start = 24.dp, end = 24.dp, top = 28.dp, bottom = 16.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text("LOCKD", fontSize = 12.sp, letterSpacing = 3.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text("Your apps. Your privacy.", fontSize = 25.sp, fontWeight = FontWeight.SemiBold)
+                }
+                Box(Modifier.size(42.dp).background(Color(0xFF1D1E23), RoundedCornerShape(14.dp)), contentAlignment = Alignment.Center) {
+                    Icon(Icons.Outlined.Lock, contentDescription = null, tint = Color.White)
+                }
+            }
+            Spacer(Modifier.height(20.dp))
+            Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF141519)), shape = RoundedCornerShape(18.dp)) {
+                Column(Modifier.fillMaxWidth().padding(18.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text("Protection", fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+                        Switch(checked = state.settings.protectionEnabled, onCheckedChange = onSetProtection, enabled = state.accessibilityEnabled)
+                    }
+                    Text(
+                        when {
+                            !state.settings.disclosureAccepted -> "Review and enable app monitoring to get started."
+                            !state.accessibilityEnabled -> "Accessibility access is off. Protection is inactive."
+                            !state.settings.protectionEnabled -> "Protection is paused."
+                            else -> "Lockd is monitoring app switches locally."
+                        },
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        fontSize = 13.sp
+                    )
+                }
+            }
+            Spacer(Modifier.height(14.dp))
+            if (state.settings.disclosureAccepted && state.accessibilityEnabled) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("Accessibility access is active", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp, modifier = Modifier.weight(1f))
+                    androidx.compose.material3.TextButton(onClick = onOpenAccessibilitySettings) { Text("Manage") }
+                    androidx.compose.material3.TextButton(onClick = onRevokeConsent) { Text("Revoke consent") }
+                }
+            }
+            if (!state.settings.disclosureAccepted || !state.accessibilityEnabled) {
+                Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF191A1F)), shape = RoundedCornerShape(18.dp)) {
+                    Column(Modifier.padding(18.dp)) {
+                        Text("Accessibility access", fontWeight = FontWeight.SemiBold)
+                        Spacer(Modifier.height(8.dp))
+                        Text(
+                            "Lockd uses Android’s AccessibilityService only to detect the package name of the app that comes to the foreground, so it can show a lock screen for apps you select. It does not read screen text, inspect window content, collect passwords, or send this information off your device.",
+                            fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 10.dp)) {
+                            Checkbox(checked = disclosureChecked, onCheckedChange = { disclosureChecked = it })
+                            Text("I understand and agree to this use.", fontSize = 13.sp)
+                        }
+                        Button(
+                            onClick = {
+                                if (disclosureChecked) {
+                                    onAcceptDisclosure()
+                                    onOpenAccessibilitySettings()
+                                } else {
+                                    onRevokeConsent()
+                                }
+                            },
+                            enabled = state.settings.disclosureAccepted || disclosureChecked,
+                            modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
+                        ) {
+                            Text(
+                                when {
+                                    !state.settings.disclosureAccepted -> "Agree & continue"
+                                    disclosureChecked -> "Open Android settings"
+                                    else -> "Revoke consent"
+                                }
+                            )
+                        }
+                        if (state.accessibilityEnabled && !state.settings.disclosureAccepted) {
+                            androidx.compose.material3.TextButton(
+                                onClick = onOpenAccessibilitySettings,
+                                modifier = Modifier.fillMaxWidth()
+                            ) { Text("Open Android settings to disable Lockd") }
+                        }
+                    }
+                }
+            } else {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("Protected apps", style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
+                    Text("${state.settings.lockedPackages.size} locked", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp)
+                }
+                Spacer(Modifier.height(12.dp))
+                OutlinedTextField(
+                    value = search, onValueChange = { search = it }, modifier = Modifier.fillMaxWidth(),
+                    singleLine = true, placeholder = { Text("Search installed apps") },
+                    leadingIcon = { Icon(Icons.Outlined.Search, contentDescription = null) },
+                    shape = RoundedCornerShape(14.dp)
+                )
+            }
+        }
+
+        if (state.settings.disclosureAccepted && state.accessibilityEnabled) {
+            if (state.loadingApps) {
+                Text("Loading apps…", color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(24.dp))
+            } else if (filteredApps.isEmpty()) {
+                Text("No matching apps.", color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(24.dp))
+            } else {
+                LazyColumn(Modifier.fillMaxSize(), contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 20.dp, vertical = 6.dp)) {
+                    items(filteredApps, key = LaunchableApp::packageName) { app ->
+                        AppRow(app, app.packageName in state.settings.lockedPackages, canConfigure, onSetLocked)
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun AppRow(
+    app: LaunchableApp,
+    locked: Boolean,
+    enabled: Boolean,
+    onSetLocked: (String, Boolean) -> Unit
+) {
+    val appIcon = remember(app.packageName, app.icon) {
+        app.icon.toBitmap(width = 96, height = 96).asImageBitmap()
+    }
+    Row(
+        Modifier.fillMaxWidth().padding(vertical = 5.dp).background(Color(0xFF121317), RoundedCornerShape(14.dp)).padding(horizontal = 14.dp, vertical = 13.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Image(
+            bitmap = appIcon,
+            contentDescription = "${app.label} icon",
+            contentScale = ContentScale.Fit,
+            modifier = Modifier.size(38.dp)
+        )
+        Spacer(Modifier.width(12.dp))
+        Column(Modifier.weight(1f)) {
+            Text(app.label, fontWeight = FontWeight.Medium, maxLines = 1)
+            Text(app.packageName, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 11.sp, maxLines = 1)
+        }
+        Icon(if (locked) Icons.Outlined.Lock else Icons.Outlined.LockOpen, contentDescription = null,
+            tint = if (locked) Color(0xFFE7E7EA) else Color(0xFF777880), modifier = Modifier.size(18.dp))
+        Spacer(Modifier.width(8.dp))
+        Switch(checked = locked, onCheckedChange = { onSetLocked(app.packageName, it) }, enabled = enabled)
+    }
+}
+
+@Composable
+private fun BrandMark() {
+    Box(Modifier.size(52.dp).background(Color(0xFF1D1E23), RoundedCornerShape(17.dp)), contentAlignment = Alignment.Center) {
+        Icon(Icons.Outlined.Lock, contentDescription = null, tint = Color.White, modifier = Modifier.size(23.dp))
+    }
+}
