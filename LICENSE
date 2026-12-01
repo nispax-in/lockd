@@ -1,0 +1,77 @@
+PROPRIETARY SOFTWARE LICENSE
+ALL RIGHTS RESERVED
+
+Copyright © 2026 NISPAX InfoTech. All rights reserved.
+
+This repository and all materials made available through it (collectively, the "Software") are proprietary and confidential intellectual property of NISPAX InfoTech (the "Owner"), except for material expressly identified as belonging to a third party. The Software includes, without limitation, source code, object code, binaries, designs, graphics, user interfaces, documentation, specifications, build scripts, workflows, configuration files, names, logos, and other accompanying materials.
+
+1. NO LICENSE OR PERMISSION
+
+The Software is NOT open-source software and is NOT offered under the MIT License, Apache License, GNU General Public License, BSD License, Creative Commons license, or any other public or implied license.
+
+All rights are expressly reserved. Merely publishing, viewing, accessing, downloading, or possessing a copy of this repository does not grant you any license, ownership interest, or other permission to use the Software.
+
+Except for the limited technical permissions necessarily provided by the GitHub platform to host and display this public repository, no rights are granted to you, whether by implication, estoppel, exhaustion, or otherwise.
+
+2. RESTRICTED ACTIVITIES
+
+Unless you first obtain the Owner's explicit written permission, you may not, directly or indirectly, and whether for commercial or non-commercial purposes:
+
+(a) use, execute, run, deploy, host, integrate, or otherwise exploit any part of the Software;
+(b) copy, reproduce, download for use, extract, archive, mirror, republish, distribute, transmit, disclose, or make the Software available to any other person or service;
+(c) modify, adapt, translate, port, decompile, disassemble, reverse engineer, or create derivative works based on the Software, except to the limited extent a restriction is prohibited by mandatory applicable law;
+(d) sell, resell, rent, lease, sublicense, assign, monetize, commercialize, or provide the Software as part of a product, service, platform, or offering;
+(e) incorporate any part of the Software into another project, repository, application, product, or service;
+(f) use the Software for personal, educational, academic, research, testing, evaluation, benchmarking, or internal business purposes;
+(g) use the Software, its source code, outputs, or associated materials to train, fine-tune, evaluate, benchmark, or otherwise develop machine-learning or artificial-intelligence models or datasets; or
+(h) remove, alter, obscure, or misrepresent any copyright, attribution, proprietary-rights, or legal notice.
+
+These restrictions apply to the Software as a whole and to every individual component of it, unless the Owner has expressly granted a different permission in writing.
+
+3. WRITTEN AUTHORIZATION REQUIRED
+
+Any use beyond the limited GitHub-platform access described above requires prior written authorization from the Owner or a representative expressly authorized by the Owner.
+
+A valid authorization must clearly identify the permitted materials, purpose, scope, duration, and any applicable conditions. Permission is limited to the exact scope stated in that written authorization, is non-transferable, and does not include sublicensing or redistribution rights unless those rights are expressly granted in writing.
+
+No response, public statement, issue comment, pull request, contribution, acknowledgement, or informal communication shall be interpreted as permission unless it expressly grants the relevant rights in a written instrument issued by an authorized representative of the Owner.
+
+4. NO REDISTRIBUTION OR DERIVATIVE RELEASES
+
+You may not publish or distribute copies, forks, mirrors, modified versions, ports, adaptations, translations, or derivative works of the Software outside the permissions expressly provided by GitHub's platform terms or separately granted in writing by the Owner. You may not represent any such material as an authorized, official, endorsed, or Owner-approved release.
+
+5. OWNERSHIP
+
+The Software is licensed only where the Owner expressly agrees in writing; it is not sold or transferred. The Owner retains all right, title, and interest in and to the Software and all associated intellectual-property rights. No ownership rights are transferred to you by this notice or by your access to the repository.
+
+6. THIRD-PARTY MATERIAL
+
+Some materials, if any, may be subject to separate third-party licenses or terms. Those materials remain subject to their applicable licenses. Nothing in this notice is intended to remove or restrict rights that a third-party license mandatorily grants in relation to its own material. No third-party license grants permission to use the Owner's proprietary materials.
+
+7. PUBLIC REPOSITORY AND PLATFORM TERMS
+
+This repository is publicly visible on GitHub. Public visibility is provided for inspection of the repository through GitHub and does not, by itself, make the Software free to use, open source, or available for off-platform redistribution.
+
+This notice does not override the GitHub Terms of Service or permissions that GitHub's terms grant to GitHub or its users for activity occurring through GitHub's services and features. Any such platform permissions are limited to their stated scope and do not constitute a general license to use, exploit, or redistribute the Software elsewhere.
+
+8. NO WARRANTY
+
+To the maximum extent permitted by applicable law, the Software is provided "AS IS" and "AS AVAILABLE", without warranties or conditions of any kind, express, implied, statutory, or otherwise, including warranties of merchantability, fitness for a particular purpose, title, non-infringement, accuracy, or uninterrupted availability.
+
+9. LIMITATION OF LIABILITY
+
+To the maximum extent permitted by applicable law, the Owner shall not be liable for any indirect, incidental, special, exemplary, punitive, or consequential damages, or for any loss of data, profits, revenue, business, goodwill, or other intangible losses arising out of or relating to the Software or this notice, even if advised of the possibility of such damages. Nothing in this notice excludes liability that cannot lawfully be excluded or limited.
+
+10. ENFORCEMENT AND SEVERABILITY
+
+Unauthorized use may constitute infringement of the Owner's intellectual-property rights and may result in legal action or other remedies available under applicable law. If any provision of this notice is held unenforceable, it shall be limited only to the minimum extent necessary, and the remaining provisions shall remain in effect.
+
+11. APPLICABLE LAW
+
+This notice is subject to applicable law. Nothing in it is intended to waive any non-waivable rights, protections, or remedies available to the Owner under applicable law.
+
+CONTACT AND PERMISSIONS
+
+For licensing requests, commercial inquiries, or any request to use, reproduce, modify, distribute, or otherwise exploit the Software, obtain explicit written permission from the Owner before proceeding. No permission should be assumed unless it has been expressly granted in writing by an authorized representative.
+
+END OF LICENSE
