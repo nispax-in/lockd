@@ -25,6 +25,8 @@ Open the repository root as an existing Gradle project. The intended toolchain i
 - Gradle 8.13
 - Android Gradle Plugin 8.13.2
 - Kotlin 2.3.21
+- Compose BOM 2026.07.00 (Compose 1.11.x line; compatible with the API 36.1 / AGP 8.13.2 toolchain)
+- AndroidX Lifecycle 2.10.0 and Core 1.18.0
 
 The Gradle wrapper JAR and launcher scripts are not included yet. This implementation workspace had no Android SDK or Gradle installation, so Gradle sync, Android compilation, APK generation and physical-device tests have **not** been verified. See [`docs/BUILD_STATUS.md`](docs/BUILD_STATUS.md) before attempting release work.
 
