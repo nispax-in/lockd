@@ -51,7 +51,7 @@ import kotlinx.coroutines.Job
  * Usage Access prototype. Polls only app foreground-transition events; it never reads screen
  * text, accessibility nodes, notifications or input contents.
  */
-class UsageAccessMonitoringService : Service() {
+class UsageAccessMonitoringService : Service(), LockShieldController {
     private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private var settingsJob: Job? = null
     private var pollingJob: Job? = null
@@ -98,6 +98,7 @@ class UsageAccessMonitoringService : Service() {
     override fun onCreate() {
         super.onCreate()
         windowManager = getSystemService(Context.WINDOW_SERVICE) as WindowManager
+        LockShieldBridge.attach(this)
         createNotificationChannel()
         ContextCompat.registerReceiver(
             this,
@@ -434,6 +435,8 @@ class UsageAccessMonitoringService : Service() {
         authenticationEpoch++
     }
 
+    override fun hidePrivacyShield() = removeShield()
+
     private fun dp(value: Int): Int =
         (value * resources.displayMetrics.density).toInt()
 
@@ -492,6 +495,7 @@ class UsageAccessMonitoringService : Service() {
         } catch (_: IllegalArgumentException) {
         }
         LockSession.clear()
+        LockShieldBridge.detach(this)
         serviceScope.cancel()
         super.onDestroy()
     }
