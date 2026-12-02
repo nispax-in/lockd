@@ -27,9 +27,11 @@ import android.widget.Button
 import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.TextView
+import androidx.biometric.BiometricManager
 import androidx.core.app.NotificationCompat
 import androidx.core.app.ServiceCompat
 import androidx.core.content.ContextCompat
+import com.nispax.lockd.LockActivity
 import com.nispax.lockd.MainActivity
 import com.nispax.lockd.R
 import com.nispax.lockd.data.LockdSystemPackages
@@ -106,17 +108,9 @@ class UsageAccessMonitoringService : Service() {
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        if (intent?.action == ACTION_STOP) {
-            serviceScope.launch {
-                runCatching { lockdRepository.setProtectionEnabled(false) }
-                withContext(Dispatchers.Main) {
-                    removeShield()
-                    stopForeground(STOP_FOREGROUND_REMOVE)
-                    stopSelf()
-                }
-            }
-            return START_NOT_STICKY
-        }
+        // Stop actions are handled by LockActivity and require Lockd authentication.
+        // A legacy notification PendingIntent may still target this service after an update;
+        // it falls through to refresh the notification instead of bypassing authentication.
 
         if (!UsageAccessPermission.isReady(this)) {
             stopSelf()
@@ -288,6 +282,26 @@ class UsageAccessMonitoringService : Service() {
             text = "UNLOCK"
             isAllCaps = false
         }
+        val useBiometrics = TextView(this).apply {
+            text = "Use biometrics"
+            setTextColor(Color.WHITE)
+            textSize = 14f
+            gravity = Gravity.CENTER
+            minHeight = dp(48)
+            isClickable = true
+            isFocusable = true
+            setOnClickListener { openLockActivity(targetPackage, startWithBiometric = true) }
+        }
+        val forgotPin = TextView(this).apply {
+            text = "Forgot PIN?"
+            setTextColor(Color.WHITE)
+            textSize = 14f
+            gravity = Gravity.CENTER
+            minHeight = dp(48)
+            isClickable = true
+            isFocusable = true
+            setOnClickListener { openLockActivity(targetPackage, startRecovery = true) }
+        }
         val goHome = Button(this).apply {
             text = "Go to Home"
             isAllCaps = false
@@ -299,6 +313,13 @@ class UsageAccessMonitoringService : Service() {
         root.addView(pinInput, LinearLayout.LayoutParams(-1, dp(58)))
         root.addView(error, LinearLayout.LayoutParams(-1, -2))
         root.addView(unlock, LinearLayout.LayoutParams(-1, dp(52)))
+        if (BiometricManager.from(this).canAuthenticate(
+                BiometricManager.Authenticators.BIOMETRIC_STRONG
+            ) == BiometricManager.BIOMETRIC_SUCCESS
+        ) {
+            root.addView(useBiometrics, LinearLayout.LayoutParams(-1, dp(48)))
+        }
+        root.addView(forgotPin, LinearLayout.LayoutParams(-1, dp(48)))
         root.addView(goHome, LinearLayout.LayoutParams(-1, dp(48)))
 
         unlock.setOnClickListener {
@@ -380,6 +401,26 @@ class UsageAccessMonitoringService : Service() {
         }
     }
 
+    private fun openLockActivity(
+        targetPackage: String,
+        startWithBiometric: Boolean = false,
+        startRecovery: Boolean = false
+    ) {
+        if (targetPackage.isBlank() || targetPackage != activePackage) return
+        removeShield()
+        val intent = LockActivity.createIntent(
+            this,
+            targetPackage,
+            startWithBiometric = startWithBiometric,
+            startRecovery = startRecovery
+        ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        runCatching { startActivity(intent) }
+            .onFailure { failure ->
+                Log.e(TAG, "Could not open Lockd authentication screen", failure)
+                showShield(targetPackage)
+            }
+    }
+
     private fun removeShield() {
         shield?.let { view ->
             try {
@@ -427,10 +468,10 @@ class UsageAccessMonitoringService : Service() {
         .addAction(
             R.drawable.ic_lockd,
             "Stop protection",
-            PendingIntent.getService(
+            PendingIntent.getActivity(
                 this,
                 1,
-                Intent(this, UsageAccessMonitoringService::class.java).setAction(ACTION_STOP),
+                LockActivity.createStopProtectionIntent(this),
                 PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
             )
         )
@@ -461,7 +502,6 @@ class UsageAccessMonitoringService : Service() {
         private const val TAG = "LockdUsageAccess"
         private const val CHANNEL_ID = "lockd_protection"
         private const val NOTIFICATION_ID = 8102
-        private const val ACTION_STOP = "com.nispax.lockd.action.STOP_USAGE_PROTECTION"
         private const val POLL_INTERVAL_MS = 350L
         private const val INITIAL_LOOKBACK_MS = 2_000L
     }
