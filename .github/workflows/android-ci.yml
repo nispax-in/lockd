@@ -2,7 +2,7 @@ name: Lockd Android CI
 
 on:
   push:
-    branches: [main]
+    branches: [main, feat/usage-access-locking]
   pull_request:
     branches: [main]
   workflow_dispatch:
@@ -43,15 +43,27 @@ jobs:
         with:
           gradle-version: '8.13'
 
-      - name: Run Android lint, unit tests and debug build
-        run: gradle --no-daemon --stacktrace lintDebug testDebugUnitTest assembleDebug
+      - name: Run lint, unit tests and both debug builds
+        run: >
+          gradle --no-daemon --stacktrace
+          lintDebug testDebugUnitTest assembleDebug
+          lintUsageAccess testUsageAccessUnitTest assembleUsageAccess
 
-      - name: Upload debug APK
+      - name: Upload Accessibility debug APK
         if: success()
         uses: actions/upload-artifact@v4
         with:
-          name: lockd-debug-apk
+          name: lockd-accessibility-debug-apk
           path: app/build/outputs/apk/debug/*.apk
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: Upload Usage Access test APK
+        if: success()
+        uses: actions/upload-artifact@v4
+        with:
+          name: lockd-usage-access-debug-apk
+          path: app/build/outputs/apk/usageAccess/*.apk
           if-no-files-found: error
           retention-days: 14
 

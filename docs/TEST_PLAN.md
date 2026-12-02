@@ -1,25 +1,37 @@
 # Lockd device validation plan
 
-This plan is required before Lockd should be considered reliable. Passing pure JVM tests does not validate Android window, AccessibilityService, BiometricPrompt, or OEM lifecycle behaviour.
+This plan is required before Lockd should be considered reliable. Passing pure JVM tests does not validate Android window, AccessibilityService, Usage Access, foreground-service, overlay, BiometricPrompt, or OEM lifecycle behaviour.
 
-## Setup and consent
+## Setup and consent — Accessibility build
 
 - Fresh install: no app is monitored before the disclosure is accepted and the service is enabled.
 - Decline / leave the disclosure unchecked: Android Accessibility Settings must not be opened by the primary action.
-- Accept: the disclosure is visible before the system settings hand-off.
+- Accept: the disclosure is visible before the system Accessibility Settings hand-off.
 - Enable Lockd in Android Accessibility Settings and return: the service state updates without restarting the process.
-- Revoke from Lockd: protection stops immediately; the UI returns to the disclosure state. Confirm no subsequent package event is enqueued while consent is false.
+- Revoke from Lockd: protection stops immediately; the UI returns to the disclosure state.
 - Disable Lockd in Android Settings: shield disappears and the app reports protection inactive.
+
+## Setup and consent — Usage Access test build
+
+- Install the separate app-usageAccess.apk; confirm it can coexist with the original debug APK.
+- Fresh install: verify no monitoring starts before consent and special access are granted.
+- Accept the Usage Access disclosure; confirm Lockd opens Usage Access settings first.
+- Grant Usage Access and return; confirm the UI reports it as granted and next opens Display over other apps.
+- Grant overlay permission and return; confirm both permission states are shown as granted.
+- Confirm Android 13+ notification permission is requested and the ongoing foreground notification explains active monitoring.
+- Turn Protection off; confirm the notification disappears and the service stops.
+- Use the notification Stop protection action; confirm the persisted switch changes to off and monitoring ends.
+- Revoke either Usage Access or overlay permission in Settings; confirm Lockd stops monitoring and removes the shield.
 
 ## Main lock path
 
 - Set a 4-digit PIN and a 12-digit PIN; reject fewer than 4 digits and mismatched confirmation.
 - Lock a test app, then launch it from the launcher, Recents, and a notification.
 - Verify the privacy shield appears before app content can be interacted with.
-- Verify Lock Activity appears when permitted. If Android blocks the background launch, verify the shield remains touchable and the inline Lockd PIN works.
+- For Usage Access, record the visible delay/frame count from app launch to shield; reject the backend if private content is exposed for too long.
 - Enter correct and incorrect PINs; check error state and persistent retry delay.
-- Confirm device biometric and device credential can unlock only via AndroidX BiometricPrompt, where supported.
-- Press Back on the Lock Activity; it must not reveal the protected app.
+- Confirm biometric/device credential authentication works in the Accessibility build. Usage Access test build currently uses the Lockd PIN overlay only.
+- Press Back where the Lock Activity is used; it must not reveal the protected app.
 
 ## Foreground transition edge cases
 
@@ -32,11 +44,11 @@ This plan is required before Lockd should be considered reliable. Passing pure J
 
 ## Lifecycle and OEM behaviour
 
-- Force-stop Lockd and relaunch; verify protection fails closed and recovers only after the service reconnects.
-- Reboot the phone; verify no lock is assumed active until the service reconnects.
+- Force-stop Lockd and relaunch; verify protection fails closed and recovers only after monitoring restarts.
+- Reboot the phone; verify no lock is assumed active until the monitoring service reconnects.
 - Test Motorola battery optimisation / adaptive battery settings and OEM background process management.
 - Test API 26, 29, 30, 33, 35, 36, and 36.1 emulators or devices where available.
-- Inspect Logcat for background-activity-launch denial, AccessibilityService disconnection, overlay BadTokenException, and crashes.
+- Inspect Logcat for UsageStats permission errors, foreground-service start denial/type exceptions, overlay BadTokenException, keyboard focus issues, service death and crashes.
 
 ## Accessibility and adaptive UI
 
@@ -47,15 +59,18 @@ This plan is required before Lockd should be considered reliable. Passing pure J
 
 ## Security / privacy
 
-- Confirm the service XML keeps `canRetrieveWindowContent=false`.
-- Confirm no `AccessibilityNodeInfo`, event text, input text, or device screen-lock credential is read or persisted.
-- Capture the lock screen and Recents snapshot; verify `FLAG_SECURE` and screenshot suppression on supported API levels.
+- Confirm the Accessibility build keeps canRetrieveWindowContent=false.
+- Confirm the Usage Access build's merged manifest contains no AccessibilityService declaration.
+- Confirm neither backend reads device PIN/pattern/password; the Usage Access backend also must not read notification or screen content.
+- Capture the lock screen and Recents snapshot; verify FLAG_SECURE and screenshot suppression on supported API levels.
 - Verify no network permissions, telemetry, analytics SDK, or remote endpoint is present.
 - Change the device wall clock and reboot around a lockout; document whether the persisted time-based lockout can be shortened by clock manipulation.
 
 ## Release gates
 
-- Android Gradle build and unit tests pass with the pinned toolchain.
+- Android Gradle build, unit tests and lint pass for each supported variant with the pinned toolchain.
 - Instrumented tests pass on real Motorola hardware.
-- Accessibility disclosure and Play Console declaration are reviewed against the current policy.
+- Usage Access first-frame delay is understood and acceptable before considering that backend a replacement.
+- Accessibility disclosure and Play Console declaration are reviewed against current policy for the Accessibility build.
+- The specialUse foreground-service justification and overlay/Usage Access declarations are reviewed separately for the Usage Access build.
 - App locker limitations and the fact that users can disable/uninstall Lockd remain documented.

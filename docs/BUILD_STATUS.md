@@ -1,35 +1,38 @@
 # Lockd build and verification status
 
-**Snapshot date:** 2 December 2026
+Snapshot date: 2 December 2026
+
+## Build variants
+
+- debug: original AccessibilityService implementation.
+- usageAccess: isolated Usage Access + application-overlay test backend; separate application ID; default debug signing only.
 
 ## CI configuration
 
-GitHub Actions workflow: [Android CI](../.github/workflows/android-ci.yml).
+GitHub Actions workflow: Android CI.
 
-On pushes to `main`, pull requests targeting `main`, or manual dispatch, the workflow:
+On pushes to main and the Usage Access feature branch, pull requests targeting main, or manual dispatch, the workflow:
 
 1. Sets up JDK 17 and Android SDK Platform 36.1 / Build Tools 36.0.0.
 2. Provisions Gradle 8.13 (the repository does not yet include the Gradle wrapper JAR/scripts).
-3. Runs `lintDebug`, `testDebugUnitTest`, and `assembleDebug`.
-4. Uploads the debug APK on success and test/lint reports for diagnosis.
+3. Runs lint, unit tests and APK builds for both debug and usageAccess.
+4. Uploads separate debug APK artifacts and test/lint reports.
 
-## Workspace checks completed before CI
+## Workspace checks completed before the Usage Access branch
 
 - Pure PIN-verifier, foreground-state reducer, temporary-unlock session, and system-package exclusion sources were compiled with the locally available Kotlin compiler (1.9.0).
 - Standalone smoke checks covered PIN success/failure, distinct salts, ASCII-only PIN validation, foreground transitions, package-scoped unlock state, and system-package exclusions.
 - Android XML resources and the manifest's narrow permission declarations were statically inspected.
-- Full Android type-checking and runtime testing were not available in the authoring workspace because the Android SDK and Gradle were absent.
+- A previous CI run for the Accessibility build passed lintDebug, testDebugUnitTest (Gradle reported FROM-CACHE) and assembleDebug.
 
-## Not yet verified
+## Usage Access branch verification status
 
-- Android Gradle project configuration, dependency resolution, Kotlin/Compose type-checking, lint, unit tests, debug APK generation, or release shrinking.
-- Runtime AGSL shader compilation/rendering on API 33+.
-- Accessibility event delivery, overlay input/IME behaviour, biometric prompt integration, background Activity launch, or service survival on an emulator or physical device.
-- Motorola-specific behaviour, including battery management, Recents, gesture navigation, split-screen, and screen-off/on.
-- Google Play approval for the AccessibilityService use case.
+Not yet verified on this snapshot:
 
-The GitHub Actions run is the first full Android build gate. Its result and logs must be reviewed before calling the source buildable. A successful CI build still does not prove runtime app-lock reliability or Play policy approval.
+- Kotlin/Compose type-checking, lint, unit tests, debug APK generation for the new usageAccess build type.
+- Manifest merger output proving the Accessibility service is removed and the Usage Access service/permissions are present.
+- Runtime UsageStats event delivery, FGS startup on Android 16, overlay attachment, keyboard focus, PIN entry and session transitions.
+- First-frame exposure timing, Motorola battery management, Recents, screen-off/on, split-screen and permission revocation.
+- Google Play policy acceptance for the specialUse foreground-service use case.
 
-## Required next gate
-
-After CI passes, install the APK on a Motorola device and complete [TEST_PLAN.md](TEST_PLAN.md). Do not describe the app as production-ready until those device-level gates pass.
+A successful CI build will prove compilation and packaging, not foreground detection reliability or the app-lock security timing on the Motorola device. The Usage Access backend remains experimental until physical-device tests pass.

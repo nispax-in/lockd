@@ -1,0 +1,51 @@
+# Usage Access monitoring backend — experiment
+
+## Goal
+
+Provide a separate comparison APK that does not declare an AccessibilityService. Preserve the original Accessibility implementation so the two approaches can be tested side by side without changing the existing default app.
+
+## Build isolation
+
+- Custom Gradle build type: usageAccess.
+- Application ID: com.nispax.lockd.usage (separate from the Accessibility and debug APKs).
+- Variant manifest removes .service.AppLockAccessibilityService using a manifest-merger remove marker.
+- Variant manifest adds PACKAGE_USAGE_STATS, SYSTEM_ALERT_WINDOW, FOREGROUND_SERVICE, FOREGROUND_SERVICE_SPECIAL_USE and POST_NOTIFICATIONS.
+- The original debug and release build types retain the Accessibility implementation.
+
+## Runtime flow
+
+1. User accepts the in-app disclosure.
+2. Lockd opens Android Usage Access settings. The user must explicitly grant Usage Access.
+3. Lockd then opens the per-app Display over other apps setting; the user must grant overlay access.
+4. When consent, protection state and both special accesses are active, the Activity starts UsageAccessMonitoringService while the app is visible.
+5. The service immediately enters foreground with an ongoing notification and a Stop protection action. Android 14+ starts it using the declared specialUse type and subtype.
+6. The service polls UsageStatsManager.queryEvents() every 350 ms and consumes only the ACTIVITY_RESUMED (API 29+) / MOVE_TO_FOREGROUND (older APIs) package transitions.
+7. UsageForegroundEventReducer feeds the existing pure ForegroundTracker, preserving the package-transition semantics and system/IME exclusions used by the Accessibility backend.
+8. When a selected package becomes active, the service adds a touchable TYPE_APPLICATION_OVERLAY shield with Lockd PIN entry. A valid PIN unlocks only that package's in-memory session. Home, screen-off, app changes and service teardown clear the relevant session state.
+
+## Privacy boundaries
+
+- No AccessibilityService is declared in this APK.
+- No Accessibility node tree, screen text, app content, notification content, input text or device screen-lock credential is read.
+- Usage events are processed locally; there is no network permission, analytics or telemetry.
+- Overlay permission is used only to display the lock shield while user-enabled protection is active.
+- The foreground notification makes ongoing monitoring visible and exposes a stop action.
+- Revoking Usage Access or overlay access stops monitoring.
+
+## Known risks and limits
+
+1. First-frame exposure: Usage Access events are polled. Even at a 350 ms polling interval, Android may have already drawn the target app before Lockd receives the event and attaches its overlay. This cannot currently be eliminated or bounded from source inspection alone. Measure on real Motorola hardware; reject this backend as a security-equivalent replacement if any unacceptable content flash occurs.
+2. OEM and lifecycle behaviour: Usage event latency, event retention, battery optimisation, app standby, service restarts, screen-off/on and split-screen can differ by OS/OEM. The FGS is user-started and uses specialUse; Google Play policy acceptance is separate from Android runtime permission.
+3. Overlay conflicts: Some apps/system screens use protected windows or may appear above application overlays. Users can revoke overlay access at any time.
+4. Biometrics: The prototype uses the inline Lockd PIN shield. The current Activity-based BiometricPrompt is not connected to this overlay backend.
+5. No boot auto-start: Protection restarts when the user opens Lockd and the required settings remain granted. The build does not start itself from BOOT_COMPLETED.
+6. Stop behaviour: The persistent notification's Stop protection action disables the persisted protection setting and removes the shield.
+
+## Acceptance gates
+
+- Build and lint pass for both Accessibility and Usage Access variants.
+- Unit tests verify the UsageEvents event filter and reuse of the foreground package reducer.
+- Merged Usage Access manifest contains no AccessibilityService declaration.
+- Merged Usage Access manifest has the Usage Access, overlay and special-use FGS declarations.
+- Manual test on Motorola Edge 50 Pro / Android 16 confirms setup, notification, locked-app launch, correct/incorrect PIN, transient surfaces, Home, screen-off/on, swipe-away, process restart, app permission revocation and battery management.
+- Compare the first-frame delay against the Accessibility backend. Do not claim the Usage Access implementation is a safe drop-in replacement unless the device tests support that conclusion.
