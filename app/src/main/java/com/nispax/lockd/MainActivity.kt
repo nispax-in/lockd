@@ -84,18 +84,20 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun onProtectionChanged(enabled: Boolean) {
+        if (!enabled) {
+            // All in-app stop paths share the same Lockd authentication gate.
+            startActivity(LockActivity.createStopProtectionIntent(this))
+            return
+        }
+
         if (!BuildConfig.USAGE_ACCESS_BACKEND) {
-            viewModel.setProtection(enabled)
+            viewModel.setProtection(true)
             return
         }
         lifecycleScope.launch {
-            lockdRepository.setProtectionEnabled(enabled)
-            if (enabled) {
-                if (UsageAccessPermission.isReady(this@MainActivity)) {
-                    requestNotificationPermissionOrStart()
-                }
-            } else {
-                stopUsageAccessService()
+            lockdRepository.setProtectionEnabled(true)
+            if (UsageAccessPermission.isReady(this@MainActivity)) {
+                requestNotificationPermissionOrStart()
             }
         }
     }
