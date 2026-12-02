@@ -21,6 +21,7 @@ This plan is required before Lockd should be considered reliable. Passing pure J
 - Confirm Android 13+ notification permission is requested and the ongoing foreground notification explains active monitoring.
 - Turn Protection off; confirm the notification disappears and the service stops.
 - Use the notification Stop protection action; confirm it opens Lockd's authentication screen. Verify an incorrect PIN, cancelled biometric prompt and Back/Home leave protection active. Verify a correct Lockd PIN or strong biometric changes the persisted switch to off and monitoring ends.
+- Use the home-screen Protection switch to turn protection off; confirm Lockd authentication is required and cancelling leaves protection active.
 - Revoke either Usage Access or overlay permission in Settings; confirm Lockd stops monitoring and removes the shield.
 
 ## Main lock path
