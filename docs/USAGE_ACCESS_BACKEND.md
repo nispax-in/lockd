@@ -21,12 +21,12 @@ Provide a separate comparison APK that does not declare an AccessibilityService.
 5. The service immediately enters foreground with an ongoing notification and a Stop protection action. Android 14+ starts it using the declared specialUse type and subtype.
 6. The service polls UsageStatsManager.queryEvents() every 350 ms and consumes only the ACTIVITY_RESUMED (API 29+) / MOVE_TO_FOREGROUND (older APIs) package transitions.
 7. UsageForegroundEventReducer feeds the existing pure ForegroundTracker, preserving the package-transition semantics and system/IME exclusions used by the Accessibility backend.
-8. When a selected package becomes active, the service adds a touchable TYPE_APPLICATION_OVERLAY shield with Lockd PIN entry. A valid PIN unlocks only that package's in-memory session. Home, screen-off, app changes and service teardown clear the relevant session state.
+8. When a selected package becomes active, the service adds a touchable TYPE_APPLICATION_OVERLAY shield with Lockd PIN entry. The shield also offers a Lockd-owned Activity for biometric unlock or PIN recovery. A valid Lockd PIN or enrolled strong biometric unlocks only that package's in-memory session. Home, screen-off, app changes and service teardown clear the relevant session state.
 
 ## Privacy boundaries
 
 - No AccessibilityService is declared in this APK.
-- No Accessibility node tree, screen text, app content, notification content, input text or device screen-lock credential is read.
+- No Accessibility node tree, screen text, app content, notification content, input text or device screen-lock credential is read by Lockd. For forgotten-PIN recovery only, Lockd asks Android to verify the device credential; the OS handles that check and Lockd never receives the credential itself.
 - Usage events are processed locally; there is no network permission, analytics or telemetry.
 - Overlay permission is used only to display the lock shield while user-enabled protection is active.
 - The foreground notification makes ongoing monitoring visible and exposes a stop action.
@@ -37,9 +37,9 @@ Provide a separate comparison APK that does not declare an AccessibilityService.
 1. First-frame exposure: Usage Access events are polled. Even at a 350 ms polling interval, Android may have already drawn the target app before Lockd receives the event and attaches its overlay. This cannot currently be eliminated or bounded from source inspection alone. Measure on real Motorola hardware; reject this backend as a security-equivalent replacement if any unacceptable content flash occurs.
 2. OEM and lifecycle behaviour: Usage event latency, event retention, battery optimisation, app standby, service restarts, screen-off/on and split-screen can differ by OS/OEM. The FGS is user-started and uses specialUse; Google Play policy acceptance is separate from Android runtime permission.
 3. Overlay conflicts: Some apps/system screens use protected windows or may appear above application overlays. Users can revoke overlay access at any time.
-4. Biometrics: The prototype uses the inline Lockd PIN shield. The current Activity-based BiometricPrompt is not connected to this overlay backend.
+4. Biometric and recovery UX: everyday app unlocking uses Android's BiometricPrompt for BIOMETRIC_STRONG only, launched from Lockd's own authentication screen. The Lockd PIN remains the fallback. Forgotten-PIN recovery requires Android device-lock verification when a secure device lock exists; on devices without one, direct reset/removal is allowed with a clear warning.
 5. No boot auto-start: Protection restarts when the user opens Lockd and the required settings remain granted. The build does not start itself from BOOT_COMPLETED.
-6. Stop behaviour: The persistent notification's Stop protection action disables the persisted protection setting and removes the shield.
+6. Stop behaviour: the notification action launches Lockd's own authentication Activity. A correct Lockd PIN or strong biometric disables the persisted protection setting; cancellation, failed authentication or returning Home leaves protection running. The old service-directed stop action is no longer handled, preventing an unauthenticated legacy PendingIntent from disabling protection.
 
 ## Acceptance gates
 
