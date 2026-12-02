@@ -66,7 +66,7 @@ class LockdRepository(private val context: Context) {
                 p[Keys.failedAttempts] = 0
                 p[Keys.lockoutUntil] = 0L
             }
-        } finally { pin.fill('\u0000') }
+        } finally { pin.fill('\\u0000') }
     }
 
     suspend fun verifyPin(pin: CharArray, nowMillis: Long = System.currentTimeMillis()): PinCheckResult {
@@ -99,7 +99,7 @@ class LockdRepository(private val context: Context) {
                     result = PinCheckResult.Invalid(delayMs)
                 }
             }
-        } finally { pin.fill('\u0000') }
+        } finally { pin.fill('\\u0000') }
         return result
     }
 
@@ -117,7 +117,7 @@ class LockdRepository(private val context: Context) {
         val p = store.data.first()
         return (p[Keys.disclosureAccepted] == true) &&
             (p[Keys.protectionEnabled] ?: true) &&
-            packageName in p[Keys.lockedPackages] &&
+            packageName in (p[Keys.lockedPackages] ?: emptySet()) &&
             p[Keys.pinHash] != null && p[Keys.pinSalt] != null
     }
 
