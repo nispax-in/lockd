@@ -31,6 +31,9 @@ This plan is required before Lockd should be considered reliable. Passing pure J
 - For Usage Access, record the visible delay/frame count from app launch to shield; reject the backend if private content is exposed for too long.
 - Enter correct and incorrect PINs; check error state and persistent retry delay.
 - Confirm everyday biometric unlock offers only enrolled strong biometrics and retains Lockd PIN as fallback; the phone's screen-lock PIN/pattern/password must not unlock protected apps.
+- From the Lockd lock screen, choose Forgot PIN. With a secure device lock configured, verify Android's device-credential UI is required; cancel/failure must preserve the current Lockd PIN. Without a secure device lock, verify the direct-recovery warning is shown.
+- Leave Lockd while the recovery screen is open, then return; verify the recovery screen is dismissed and device authentication is required again.
+- Reset the Lockd PIN and confirm the protected-app list and active protection state are preserved. Remove the Lockd PIN and confirm protection is disabled while the protected-app list remains saved.
 - Press Back where the Lock Activity is used; it must not reveal the protected app.
 
 ## Foreground transition edge cases
