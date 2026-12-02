@@ -20,7 +20,7 @@ This plan is required before Lockd should be considered reliable. Passing pure J
 - Grant overlay permission and return; confirm both permission states are shown as granted.
 - Confirm Android 13+ notification permission is requested and the ongoing foreground notification explains active monitoring.
 - Turn Protection off; confirm the notification disappears and the service stops.
-- Use the notification Stop protection action; confirm the persisted switch changes to off and monitoring ends.
+- Use the notification Stop protection action; confirm it opens Lockd's authentication screen. Verify an incorrect PIN, cancelled biometric prompt and Back/Home leave protection active. Verify a correct Lockd PIN or strong biometric changes the persisted switch to off and monitoring ends.
 - Revoke either Usage Access or overlay permission in Settings; confirm Lockd stops monitoring and removes the shield.
 
 ## Main lock path
@@ -30,7 +30,7 @@ This plan is required before Lockd should be considered reliable. Passing pure J
 - Verify the privacy shield appears before app content can be interacted with.
 - For Usage Access, record the visible delay/frame count from app launch to shield; reject the backend if private content is exposed for too long.
 - Enter correct and incorrect PINs; check error state and persistent retry delay.
-- Confirm biometric/device credential authentication works in the Accessibility build. Usage Access test build currently uses the Lockd PIN overlay only.
+- Confirm everyday biometric unlock offers only enrolled strong biometrics and retains Lockd PIN as fallback; the phone's screen-lock PIN/pattern/password must not unlock protected apps.
 - Press Back where the Lock Activity is used; it must not reveal the protected app.
 
 ## Foreground transition edge cases
@@ -61,7 +61,7 @@ This plan is required before Lockd should be considered reliable. Passing pure J
 
 - Confirm the Accessibility build keeps canRetrieveWindowContent=false.
 - Confirm the Usage Access build's merged manifest contains no AccessibilityService declaration.
-- Confirm neither backend reads device PIN/pattern/password; the Usage Access backend also must not read notification or screen content.
+- Confirm Lockd never reads or stores the device PIN/pattern/password. Recovery may invoke Android's secure device-credential verification UI; only the success/failure result is used. The Usage Access backend also must not read notification or screen content.
 - Capture the lock screen and Recents snapshot; verify FLAG_SECURE and screenshot suppression on supported API levels.
 - Verify no network permissions, telemetry, analytics SDK, or remote endpoint is present.
 - Change the device wall clock and reboot around a lockout; document whether the persisted time-based lockout can be shortened by clock manipulation.
