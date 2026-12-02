@@ -7,8 +7,8 @@ package com.nispax.lockd.service
  */
 class UsageForegroundEventReducer(
     ownPackage: String,
-    homePackages: Set<String>,
-    transientPackages: Set<String>,
+    private val homePackages: Set<String>,
+    private val transientPackages: Set<String>,
     private val foregroundEventType: Int
 ) {
     private val tracker = ForegroundTracker(ownPackage)
