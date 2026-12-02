@@ -49,6 +49,78 @@ jobs:
           lintDebug testDebugUnitTest assembleDebug
           lintUsageAccess testUsageAccessUnitTest assembleUsageAccess
 
+      - name: Verify Usage Access manifest and DEX isolation
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+          from zipfile import ZipFile
+          import xml.etree.ElementTree as ET
+
+          ANDROID = "{http://schemas.android.com/apk/res/android}"
+          ROOT = Path("app/build/intermediates")
+
+          def merged_manifest(variant):
+              candidates = [
+                  p for p in ROOT.rglob("AndroidManifest.xml")
+                  if "merged_manifest" in p.parts and variant in p.parts
+              ]
+              if not candidates:
+                  raise SystemExit(f"No merged manifest found for {variant}")
+              return ET.parse(sorted(candidates)[0]).getroot()
+
+          def service_names(root):
+              app = root.find("application")
+              if app is None:
+                  return set()
+              return {
+                  item.get(ANDROID + "name", "")
+                  for item in app.findall("service")
+              }
+
+          usage = merged_manifest("usageAccess")
+          debug = merged_manifest("debug")
+          usage_services = service_names(usage)
+          debug_services = service_names(debug)
+
+          if not any(name.endswith(".UsageAccessMonitoringService") for name in usage_services):
+              raise SystemExit(f"Usage monitor service missing: {usage_services}")
+          if any(name.endswith(".AppLockAccessibilityService") for name in usage_services):
+              raise SystemExit(f"Accessibility service leaked into Usage Access manifest: {usage_services}")
+          if not any(name.endswith(".AppLockAccessibilityService") for name in debug_services):
+              raise SystemExit(f"Accessibility service missing from debug manifest: {debug_services}")
+
+          permissions = {
+              item.get(ANDROID + "name", "")
+              for item in usage.findall("uses-permission")
+          }
+          required = {
+              "android.permission.PACKAGE_USAGE_STATS",
+              "android.permission.SYSTEM_ALERT_WINDOW",
+              "android.permission.FOREGROUND_SERVICE",
+              "android.permission.FOREGROUND_SERVICE_SPECIAL_USE",
+              "android.permission.POST_NOTIFICATIONS",
+          }
+          missing = required - permissions
+          if missing:
+              raise SystemExit(f"Usage Access permissions missing: {sorted(missing)}")
+
+          apk_candidates = list(Path("app/build/outputs/apk/usageAccess").glob("*.apk"))
+          if len(apk_candidates) != 1:
+              raise SystemExit(f"Expected one Usage Access APK, found: {apk_candidates}")
+          with ZipFile(apk_candidates[0]) as apk:
+              dex_data = b"".join(
+                  apk.read(name) for name in apk.namelist() if name.endswith(".dex")
+              )
+          usage_descriptor = b"Lcom/nispax/lockd/service/UsageAccessMonitoringService;"
+          accessibility_descriptor = b"Lcom/nispax/lockd/service/AppLockAccessibilityService;"
+          if usage_descriptor not in dex_data:
+              raise SystemExit("UsageAccessMonitoringService class is missing from APK DEX")
+          if accessibility_descriptor in dex_data:
+              raise SystemExit("Accessibility service class leaked into Usage Access APK DEX")
+
+          print("Usage Access variant isolation verified: service + permissions present; Accessibility declaration/class absent.")
+          PY
+
       - name: Upload Accessibility debug APK
         if: success()
         uses: actions/upload-artifact@v4
