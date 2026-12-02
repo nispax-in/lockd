@@ -4,35 +4,29 @@ Snapshot date: 2 December 2026
 
 ## Build variants
 
-- debug: original AccessibilityService implementation.
-- usageAccess: isolated Usage Access + application-overlay test backend; separate application ID; default debug signing only.
+- `debug`: original AccessibilityService implementation, application ID `com.nispax.lockd.debug`.
+- `usageAccess`: isolated Usage Access + application-overlay test backend, application ID `com.nispax.lockd.usage`; default debug signing only.
 
-## CI configuration
+## Verified CI run
 
-GitHub Actions workflow: Android CI.
+- Workflow run: [Lockd Android CI #22](https://github.com/nispax-in/lockd/actions/runs/46911279467)
+- Source commit: `3053379afb12d3041440606ac6f01fcab5f1c7d0`
+- Passed: `lintDebug`, `testDebugUnitTest`, `assembleDebug`, `lintUsageAccess`, `testUsageAccessUnitTest`, `assembleUsageAccess`.
+- Passed: additional merged-manifest and DEX checks proving the Usage Access manifest contains the Usage Access monitor service and its required special-access/foreground-service permissions, while the Accessibility service declaration and class are absent from the Usage Access APK.
+- Separate artifacts uploaded: Accessibility debug APK, Usage Access debug APK and verification reports.
+- Both APK variants use the automatically generated debug signing configuration. No upload/release keystore is present or needed for this test build.
 
-On pushes to main and the Usage Access feature branch, pull requests targeting main, or manual dispatch, the workflow:
+## Usage Access runtime status
 
-1. Sets up JDK 17 and Android SDK Platform 36.1 / Build Tools 36.0.0.
-2. Provisions Gradle 8.13 (the repository does not yet include the Gradle wrapper JAR/scripts).
-3. Runs lint, unit tests and APK builds for both debug and usageAccess.
-4. Uploads separate debug APK artifacts and test/lint reports.
+CI verifies compilation, lint, unit tests, APK packaging and variant isolation. It does **not** verify how the Android framework schedules UsageEvents, whether the overlay covers app content quickly enough, foreground-service survival or Motorola-specific behaviour.
 
-## Workspace checks completed before the Usage Access branch
+Still requires physical-device testing on the Motorola Edge 50 Pro / Android 16:
 
-- Pure PIN-verifier, foreground-state reducer, temporary-unlock session, and system-package exclusion sources were compiled with the locally available Kotlin compiler (1.9.0).
-- Standalone smoke checks covered PIN success/failure, distinct salts, ASCII-only PIN validation, foreground transitions, package-scoped unlock state, and system-package exclusions.
-- Android XML resources and the manifest's narrow permission declarations were statically inspected.
-- A previous CI run for the Accessibility build passed lintDebug, testDebugUnitTest (Gradle reported FROM-CACHE) and assembleDebug.
+- Fresh install and side-by-side install with the Accessibility debug variant.
+- Grant Usage Access, Display over other apps and notification permission.
+- Start/stop the service, notification Stop action, permission revocation and process restart.
+- Lock-screen overlay timing, correct/incorrect PIN, app switching, Home/Recents, screen-off/on, keyboard, split-screen and Motorola battery management.
+- Measure first-frame exposure. Usage Access is polled, not an immediate callback; this backend is not yet proven to provide the same lock-before-content behaviour as Accessibility.
+- Google Play policy acceptance for the `specialUse` foreground-service use case is not verified.
 
-## Usage Access branch verification status
-
-Not yet verified on this snapshot:
-
-- Kotlin/Compose type-checking, lint, unit tests, debug APK generation for the new usageAccess build type.
-- Manifest merger output proving the Accessibility service is removed and the Usage Access service/permissions are present.
-- Runtime UsageStats event delivery, FGS startup on Android 16, overlay attachment, keyboard focus, PIN entry and session transitions.
-- First-frame exposure timing, Motorola battery management, Recents, screen-off/on, split-screen and permission revocation.
-- Google Play policy acceptance for the specialUse foreground-service use case.
-
-A successful CI build will prove compilation and packaging, not foreground detection reliability or the app-lock security timing on the Motorola device. The Usage Access backend remains experimental until physical-device tests pass.
+A green CI run is not a substitute for physical-device verification. The Usage Access backend remains experimental until those tests pass.

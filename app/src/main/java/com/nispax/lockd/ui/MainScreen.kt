@@ -153,7 +153,7 @@ private fun AppProtectionScreen(
 
     val monitorTitle = if (usageBackend) "Usage Access monitoring" else "Accessibility access"
     val monitorDisclosure = if (usageBackend) {
-        "Lockd uses Usage Access to read recent app-activity events and identify the package name of the app in the foreground. It uses Display over other apps to place the Lockd PIN shield above apps you choose. It does not read screen text, passwords, or window content, and it does not send usage events off this device. While protection is on, a persistent notification shows that monitoring is active."
+        "Lockd uses Usage Access to read recent app-activity events and identify the package name of the app in the foreground. It uses Display over other apps to place the Lockd PIN shield above apps you choose. It does not read screen text, notification content, or passwords entered into other apps. The only secret it processes is the Lockd PIN you enter into Lockd’s own shield, which is verified locally. Lockd runs a foreground service while protection is enabled; Android shows its active-service status, and a notification is shown when your notification settings allow it."
     } else {
         "Lockd uses Android’s AccessibilityService only to detect the package name of the app that comes to the foreground, so it can show a lock screen for apps you select. It does not read screen text, inspect window content, collect passwords, or send this information off your device."
     }

@@ -7,6 +7,8 @@ import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
+import android.util.Log
+import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.viewModels
@@ -123,6 +125,14 @@ class MainActivity : ComponentActivity() {
             "com.nispax.lockd.service.UsageAccessMonitoringService"
         )
         runCatching { ContextCompat.startForegroundService(this, intent) }
+            .onFailure { error ->
+                Log.e("LockdMainActivity", "Could not start Usage Access monitoring service", error)
+                Toast.makeText(
+                    this,
+                    "Lockd could not start monitoring. Check the permissions and try again.",
+                    Toast.LENGTH_LONG
+                ).show()
+            }
     }
 
     private fun stopUsageAccessService() {
