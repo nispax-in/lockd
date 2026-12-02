@@ -7,6 +7,7 @@ import com.nispax.lockd.data.AppCatalogRepository
 import com.nispax.lockd.data.LaunchableApp
 import com.nispax.lockd.data.LockdSettings
 import com.nispax.lockd.service.AccessibilityPermission
+import com.nispax.lockd.service.UsageAccessPermission
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -19,8 +20,17 @@ data class MainUiState(
     val settings: LockdSettings = LockdSettings(),
     val apps: List<LaunchableApp> = emptyList(),
     val accessibilityEnabled: Boolean = false,
+    val usageAccessEnabled: Boolean = false,
+    val overlayPermissionEnabled: Boolean = false,
     val loadingApps: Boolean = true
-)
+) {
+    val monitoringAccessEnabled: Boolean
+        get() = if (BuildConfig.USAGE_ACCESS_BACKEND) {
+            usageAccessEnabled && overlayPermissionEnabled
+        } else {
+            accessibilityEnabled
+        }
+}
 
 class LockdViewModel(application: Application) : AndroidViewModel(application) {
     private val repository = application.lockdRepository
@@ -45,7 +55,24 @@ class LockdViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun refreshPermissions() {
-        _state.update { it.copy(accessibilityEnabled = AccessibilityPermission.isEnabled(getApplication<Application>())) }
+        val context = getApplication<Application>()
+        if (BuildConfig.USAGE_ACCESS_BACKEND) {
+            _state.update {
+                it.copy(
+                    accessibilityEnabled = false,
+                    usageAccessEnabled = UsageAccessPermission.hasUsageStatsAccess(context),
+                    overlayPermissionEnabled = UsageAccessPermission.canDrawOverlays(context)
+                )
+            }
+        } else {
+            _state.update {
+                it.copy(
+                    accessibilityEnabled = AccessibilityPermission.isEnabled(context),
+                    usageAccessEnabled = false,
+                    overlayPermissionEnabled = false
+                )
+            }
+        }
     }
 
     fun setPin(pin: String) {
