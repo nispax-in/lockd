@@ -129,6 +129,17 @@ class LockdRepository(private val context: Context) {
         store.edit { it[Keys.protectionEnabled] = enabled }
     }
 
+    /** Removes only the Lockd credential and disables protection; the protected-app list is retained. */
+    suspend fun removePinAndDisableProtection() {
+        store.edit { p ->
+            p.remove(Keys.pinSalt)
+            p.remove(Keys.pinHash)
+            p[Keys.failedAttempts] = 0
+            p[Keys.lockoutUntil] = 0L
+            p[Keys.protectionEnabled] = false
+        }
+    }
+
     suspend fun revokeMonitoringConsent() {
         store.edit { p ->
             p[Keys.protectionEnabled] = false
