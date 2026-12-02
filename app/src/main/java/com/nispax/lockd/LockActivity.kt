@@ -169,7 +169,7 @@ class LockActivity : FragmentActivity() {
     private fun unlockTarget(expectedTarget: String = targetPackage) {
         if (expectedTarget.isBlank() || expectedTarget != targetPackage) return
         LockSession.unlock(expectedTarget)
-        AppLockAccessibilityService.hidePrivacyShield()
+        LockShieldBridge.hide()
         finish()
     }
 
