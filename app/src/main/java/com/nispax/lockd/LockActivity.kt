@@ -393,6 +393,9 @@ class LockActivity : FragmentActivity() {
         authenticationEpoch++
         activeBiometricPrompt?.cancelAuthentication()
         activeBiometricPrompt = null
+        if (isFinishing && !isChangingConfigurations) {
+            LockShieldBridge.restoreIfNeeded()
+        }
         super.onDestroy()
     }
 
