@@ -437,6 +437,16 @@ class UsageAccessMonitoringService : Service(), LockShieldController {
 
     override fun hidePrivacyShield() = removeShield()
 
+    override fun restorePrivacyShieldIfNeeded() {
+        serviceScope.launch {
+            val target = activePackage ?: return@launch
+            if (!lockdRepository.isLocked(target) || LockSession.isUnlocked(target)) return@launch
+            withContext(Dispatchers.Main) {
+                if (target == activePackage && shield == null) showShield(target)
+            }
+        }
+    }
+
     private fun dp(value: Int): Int =
         (value * resources.displayMetrics.density).toInt()
 
