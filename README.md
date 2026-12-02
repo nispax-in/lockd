@@ -10,7 +10,7 @@ Lockd is a native Android app-locker prototype built with Kotlin and Jetpack Com
 - Local app-lock preferences using DataStore.
 - App-specific 4–12 digit ASCII PIN setup and verification using salted PBKDF2-HMAC-SHA-256 (180,000 iterations, 16-byte random salt, 256-bit output).
 - Persistent failed-attempt tracking with escalating temporary lockouts.
-- BiometricPrompt/device-credential authentication in the Accessibility implementation.
+- BiometricPrompt for biometric-only app unlocking with the Lockd PIN as fallback. Device-lock authentication is used only to authorize forgotten-PIN recovery; Lockd never reads or stores the device credential.
 - Native AGSL Velvet Haze background on Android 13+ with a static Compose fallback on API 26–32.
 - Explicit in-app disclosure and affirmative consent.
 - Local-only storage; Android backup is disabled in this initial security-sensitive prototype.
@@ -33,11 +33,11 @@ Both variants use the automatically generated debug signing configuration. No up
 5. Grant notification permission when prompted so the ongoing protection notification is visible.
 6. Turn Protection on and choose the apps to lock.
 
-The test build uses a foreground service with Android's specialUse type because it must observe app transitions continuously while protection is active. The persistent notification includes a Stop protection action. The service stops if Usage Access or overlay permission is revoked.
+The test build uses a foreground service with Android's specialUse type because it must observe app transitions continuously while protection is active. The persistent notification includes a Stop protection action that opens Lockd's own authentication screen; protection stops only after the Lockd PIN or an enrolled biometric succeeds. The service stops if Usage Access or overlay permission is revoked.
 
 ## Important limitations
 
-Usage Access is polled (350 ms target interval), not an immediate window transition callback. The shield can appear after the target app has started drawing, so this experiment may expose a brief frame before it covers the app. It is not a secure replacement for Accessibility until that timing and OEM reliability are measured on real devices. The overlay/PIN path is currently the Usage Access test backend's unlock path; biometric unlock is not wired into that backend yet.
+Usage Access is polled (350 ms target interval), not an immediate window transition callback. The shield can appear after the target app has started drawing, so this experiment may expose a brief frame before it covers the app. It is not a secure replacement for Accessibility until that timing and OEM reliability are measured on real devices. The Usage Access overlay accepts the Lockd PIN and also offers Lockd's authentication Activity for biometric unlock or PIN recovery. Everyday biometric unlock uses BIOMETRIC_STRONG only; the phone's PIN, pattern or password is not a fallback for ordinary app unlock.
 
 Lockd is not an OS security boundary. Users can disable special access, stop the service, force-stop or uninstall Lockd, and use system-level paths beyond a third-party app's authority. Motorola battery management, screen-off/on, Recents, split-screen, notification shade and app launch paths require physical-device validation. Google Play approval for specialUse foreground service use is not guaranteed.
 
