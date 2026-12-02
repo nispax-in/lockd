@@ -5,6 +5,9 @@ import java.lang.ref.WeakReference
 /** Small bridge so LockActivity does not pull the Accessibility backend into other build variants. */
 interface LockShieldController {
     fun hidePrivacyShield()
+
+    /** Called when Lockd authentication closes without ending protection. */
+    fun restorePrivacyShieldIfNeeded() = Unit
 }
 
 object LockShieldBridge {
@@ -21,5 +24,9 @@ object LockShieldBridge {
 
     fun hide() {
         activeController?.get()?.hidePrivacyShield()
+    }
+
+    fun restoreIfNeeded() {
+        activeController?.get()?.restorePrivacyShieldIfNeeded()
     }
 }
