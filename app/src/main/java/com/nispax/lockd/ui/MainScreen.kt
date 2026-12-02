@@ -35,6 +35,7 @@ import androidx.compose.material3.Checkbox
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
@@ -162,7 +163,7 @@ private fun AppProtectionScreen(
         Column(Modifier.padding(start = 24.dp, end = 24.dp, top = 28.dp, bottom = 16.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
-                    Text("LOCKD", fontSize = 12.sp, letterSpacing = 3.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text("LOCKD", fontSize = 12.sp, letterSpacing = 3.sp, color = Color(0xFFF2F2F4))
                     Text("Your apps. Your privacy.", fontSize = 25.sp, fontWeight = FontWeight.SemiBold)
                 }
                 Box(Modifier.size(42.dp).background(Color(0xFF1D1E23), RoundedCornerShape(14.dp)), contentAlignment = Alignment.Center) {
@@ -198,15 +199,23 @@ private fun AppProtectionScreen(
             }
             Spacer(Modifier.height(14.dp))
             if (state.settings.disclosureAccepted && state.monitoringAccessEnabled) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(
-                        if (usageBackend) "Usage and overlay access are active" else "Accessibility access is active",
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        fontSize = 12.sp,
-                        modifier = Modifier.weight(1f)
-                    )
-                    androidx.compose.material3.TextButton(onClick = onOpenMonitoringSettings) { Text("Manage") }
-                    androidx.compose.material3.TextButton(onClick = onRevokeConsent) { Text("Revoke consent") }
+                Surface(
+                    color = Color(0xE614151A),
+                    shape = RoundedCornerShape(12.dp)
+                ) {
+                    Row(
+                        Modifier.fillMaxWidth().padding(start = 12.dp, end = 4.dp, top = 2.dp, bottom = 2.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            if (usageBackend) "Usage and overlay access are active" else "Accessibility access is active",
+                            color = Color(0xFFE7E7EC),
+                            fontSize = 12.sp,
+                            modifier = Modifier.weight(1f)
+                        )
+                        androidx.compose.material3.TextButton(onClick = onOpenMonitoringSettings) { Text("Manage") }
+                        androidx.compose.material3.TextButton(onClick = onRevokeConsent) { Text("Revoke consent") }
+                    }
                 }
             }
             if (!state.settings.disclosureAccepted || !state.monitoringAccessEnabled) {
@@ -258,13 +267,29 @@ private fun AppProtectionScreen(
             } else {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text("Protected apps", style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
-                    Text("${state.settings.lockedPackages.size} locked", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp)
+                    Text("${state.settings.lockedPackages.size} locked", color = Color(0xFFF2F2F4), fontSize = 12.sp)
                 }
                 Spacer(Modifier.height(12.dp))
                 OutlinedTextField(
-                    value = search, onValueChange = { search = it }, modifier = Modifier.fillMaxWidth(),
-                    singleLine = true, placeholder = { Text("Search installed apps") },
+                    value = search,
+                    onValueChange = { search = it },
+                    modifier = Modifier.fillMaxWidth(),
+                    singleLine = true,
+                    placeholder = { Text("Search installed apps") },
                     leadingIcon = { Icon(Icons.Outlined.Search, contentDescription = null) },
+                    colors = OutlinedTextFieldDefaults.colors(
+                        focusedTextColor = Color(0xFFF2F2F4),
+                        unfocusedTextColor = Color(0xFFF2F2F4),
+                        focusedContainerColor = Color(0xEE121317),
+                        unfocusedContainerColor = Color(0xEE121317),
+                        focusedPlaceholderColor = Color(0xFFBFC0C8),
+                        unfocusedPlaceholderColor = Color(0xFFBFC0C8),
+                        focusedLeadingIconColor = Color(0xFFD9DAE0),
+                        unfocusedLeadingIconColor = Color(0xFFD9DAE0),
+                        focusedBorderColor = Color(0xFFE1E1E7),
+                        unfocusedBorderColor = Color(0xFF8C8D96),
+                        cursorColor = Color.White
+                    ),
                     shape = RoundedCornerShape(14.dp)
                 )
             }
