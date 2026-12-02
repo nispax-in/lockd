@@ -66,7 +66,7 @@ class LockdRepository(private val context: Context) {
                 p[Keys.failedAttempts] = 0
                 p[Keys.lockoutUntil] = 0L
             }
-        } finally { pin.fill('\\u0000') }
+        } finally { pin.fill('\u0000') }
     }
 
     suspend fun verifyPin(pin: CharArray, nowMillis: Long = System.currentTimeMillis()): PinCheckResult {
@@ -99,7 +99,7 @@ class LockdRepository(private val context: Context) {
                     result = PinCheckResult.Invalid(delayMs)
                 }
             }
-        } finally { pin.fill('\\u0000') }
+        } finally { pin.fill('\u0000') }
         return result
     }
 
