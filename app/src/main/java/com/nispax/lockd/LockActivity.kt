@@ -135,6 +135,15 @@ class LockActivity : FragmentActivity() {
         }
     }
 
+    override fun onStop() {
+        if (!isChangingConfigurations && recoveryScreenVisible) {
+            recoveryScreenVisible = false
+            recoveryWarningMessage = null
+            errorMessage = "Recovery was closed. Verify again to continue."
+        }
+        super.onStop()
+    }
+
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
