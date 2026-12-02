@@ -18,7 +18,7 @@ import androidx.core.content.ContextCompat
 import androidx.fragment.app.FragmentActivity
 import androidx.lifecycle.lifecycleScope
 import com.nispax.lockd.data.PinCheckResult
-import com.nispax.lockd.service.AppLockAccessibilityService
+import com.nispax.lockd.service.LockShieldBridge
 import com.nispax.lockd.service.LockSession
 import com.nispax.lockd.ui.LockScreen
 import com.nispax.lockd.ui.theme.LockdTheme
@@ -68,7 +68,7 @@ class LockActivity : FragmentActivity() {
 
     override fun onResume() {
         super.onResume()
-        AppLockAccessibilityService.hidePrivacyShield()
+        LockShieldBridge.hide()
     }
 
     override fun onNewIntent(intent: Intent) {

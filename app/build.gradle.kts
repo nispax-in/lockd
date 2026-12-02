@@ -42,6 +42,10 @@ android {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
     }
+    sourceSets {
+        getByName("debug").java.srcDir("src/accessibility/java")
+        getByName("release").java.srcDir("src/accessibility/java")
+    }
     buildFeatures {
         compose = true
         buildConfig = true

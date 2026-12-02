@@ -82,12 +82,19 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun onProtectionChanged(enabled: Boolean) {
-        viewModel.setProtection(enabled)
-        if (!BuildConfig.USAGE_ACCESS_BACKEND) return
-        if (enabled) {
-            if (UsageAccessPermission.isReady(this)) requestNotificationPermissionOrStart()
-        } else {
-            stopUsageAccessService()
+        if (!BuildConfig.USAGE_ACCESS_BACKEND) {
+            viewModel.setProtection(enabled)
+            return
+        }
+        lifecycleScope.launch {
+            lockdRepository.setProtectionEnabled(enabled)
+            if (enabled) {
+                if (UsageAccessPermission.isReady(this@MainActivity)) {
+                    requestNotificationPermissionOrStart()
+                }
+            } else {
+                stopUsageAccessService()
+            }
         }
     }
 

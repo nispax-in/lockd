@@ -35,10 +35,9 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.withContext
-import java.lang.ref.WeakReference
 
 /** Reads package identifiers only. Window text and accessibility node trees are never requested. */
-class AppLockAccessibilityService : AccessibilityService() {
+class AppLockAccessibilityService : AccessibilityService(), LockShieldController {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val packageEvents = Channel<String>(capacity = Channel.UNLIMITED)
     private lateinit var windowManager: WindowManager
@@ -77,7 +76,7 @@ class AppLockAccessibilityService : AccessibilityService() {
     override fun onServiceConnected() {
         super.onServiceConnected()
         windowManager = getSystemService(Context.WINDOW_SERVICE) as WindowManager
-        activeService = WeakReference(this)
+        LockShieldBridge.attach(this)
         ContextCompat.registerReceiver(
             this, screenReceiver, IntentFilter(Intent.ACTION_SCREEN_OFF),
             ContextCompat.RECEIVER_NOT_EXPORTED
@@ -294,6 +293,8 @@ class AppLockAccessibilityService : AccessibilityService() {
         }
     }
 
+    override fun hidePrivacyShield() = removeShield()
+
     private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()
 
     private fun removeShield() {
@@ -335,13 +336,11 @@ class AppLockAccessibilityService : AccessibilityService() {
         packageEvents.close()
         scope.cancel()
         monitoringEnabled = false
-        activeService = null
+        LockShieldBridge.detach(this)
         super.onDestroy()
     }
 
     companion object {
         private const val TAG = "LockdAppLockService"
-        @Volatile private var activeService: WeakReference<AppLockAccessibilityService>? = null
-        fun hidePrivacyShield() { activeService?.get()?.removeShield() }
     }
 }
