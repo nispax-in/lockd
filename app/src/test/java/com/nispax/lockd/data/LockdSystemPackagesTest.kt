@@ -10,4 +10,10 @@ class LockdSystemPackagesTest {
         assertTrue("com.android.packageinstaller" in LockdSystemPackages.excluded)
         assertTrue("com.google.android.permissioncontroller" in LockdSystemPackages.excluded)
     }
+
+    @Test fun allLockdInstallVariantsAreNeverLockTargets() {
+        assertTrue("com.nispax.lockd" in LockdSystemPackages.excluded)
+        assertTrue("com.nispax.lockd.debug" in LockdSystemPackages.excluded)
+        assertTrue("com.nispax.lockd.usage" in LockdSystemPackages.excluded)
+    }
 }

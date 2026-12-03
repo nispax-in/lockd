@@ -1,35 +1,32 @@
 # Lockd build and verification status
 
-**Snapshot date:** 2 December 2026
+Snapshot date: 2 December 2026
 
-## CI configuration
+## Build variants
 
-GitHub Actions workflow: [Android CI](../.github/workflows/android-ci.yml).
+- `debug`: original AccessibilityService implementation, application ID `com.nispax.lockd.debug`.
+- `usageAccess`: isolated Usage Access + application-overlay test backend, application ID `com.nispax.lockd.usage`; default debug signing only.
 
-On pushes to `main`, pull requests targeting `main`, or manual dispatch, the workflow:
+## Verified CI run
 
-1. Sets up JDK 17 and Android SDK Platform 36.1 / Build Tools 36.0.0.
-2. Provisions Gradle 8.13 (the repository does not yet include the Gradle wrapper JAR/scripts).
-3. Runs `lintDebug`, `testDebugUnitTest`, and `assembleDebug`.
-4. Uploads the debug APK on success and test/lint reports for diagnosis.
+- Workflow run: [Lockd Android CI #22](https://github.com/nispax-in/lockd/actions/runs/46911279467)
+- Source commit: `3053379afb12d3041440606ac6f01fcab5f1c7d0`
+- Passed: `lintDebug`, `testDebugUnitTest`, `assembleDebug`, `lintUsageAccess`, `testUsageAccessUnitTest`, `assembleUsageAccess`.
+- Passed: additional merged-manifest and DEX checks proving the Usage Access manifest contains the Usage Access monitor service and its required special-access/foreground-service permissions, while the Accessibility service declaration and class are absent from the Usage Access APK.
+- Separate artifacts uploaded: Accessibility debug APK, Usage Access debug APK and verification reports.
+- Both APK variants use the automatically generated debug signing configuration. No upload/release keystore is present or needed for this test build.
 
-## Workspace checks completed before CI
+## Usage Access runtime status
 
-- Pure PIN-verifier, foreground-state reducer, temporary-unlock session, and system-package exclusion sources were compiled with the locally available Kotlin compiler (1.9.0).
-- Standalone smoke checks covered PIN success/failure, distinct salts, ASCII-only PIN validation, foreground transitions, package-scoped unlock state, and system-package exclusions.
-- Android XML resources and the manifest's narrow permission declarations were statically inspected.
-- Full Android type-checking and runtime testing were not available in the authoring workspace because the Android SDK and Gradle were absent.
+CI verifies compilation, lint, unit tests, APK packaging and variant isolation. It does **not** verify how the Android framework schedules UsageEvents, whether the overlay covers app content quickly enough, foreground-service survival or Motorola-specific behaviour.
 
-## Not yet verified
+Still requires physical-device testing on the Motorola Edge 50 Pro / Android 16:
 
-- Android Gradle project configuration, dependency resolution, Kotlin/Compose type-checking, lint, unit tests, debug APK generation, or release shrinking.
-- Runtime AGSL shader compilation/rendering on API 33+.
-- Accessibility event delivery, overlay input/IME behaviour, biometric prompt integration, background Activity launch, or service survival on an emulator or physical device.
-- Motorola-specific behaviour, including battery management, Recents, gesture navigation, split-screen, and screen-off/on.
-- Google Play approval for the AccessibilityService use case.
+- Fresh install and side-by-side install with the Accessibility debug variant.
+- Grant Usage Access, Display over other apps and notification permission.
+- Start/stop the service, notification Stop action, permission revocation and process restart.
+- Lock-screen overlay timing, correct/incorrect PIN, app switching, Home/Recents, screen-off/on, keyboard, split-screen and Motorola battery management.
+- Measure first-frame exposure. Usage Access is polled, not an immediate callback; this backend is not yet proven to provide the same lock-before-content behaviour as Accessibility.
+- Google Play policy acceptance for the `specialUse` foreground-service use case is not verified.
 
-The GitHub Actions run is the first full Android build gate. Its result and logs must be reviewed before calling the source buildable. A successful CI build still does not prove runtime app-lock reliability or Play policy approval.
-
-## Required next gate
-
-After CI passes, install the APK on a Motorola device and complete [TEST_PLAN.md](TEST_PLAN.md). Do not describe the app as production-ready until those device-level gates pass.
+A green CI run is not a substitute for physical-device verification. The Usage Access backend remains experimental until those tests pass.

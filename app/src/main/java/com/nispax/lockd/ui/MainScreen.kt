@@ -35,6 +35,7 @@ import androidx.compose.material3.Checkbox
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
@@ -55,6 +56,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.core.graphics.drawable.toBitmap
+import com.nispax.lockd.BuildConfig
 import com.nispax.lockd.LockdViewModel
 import com.nispax.lockd.MainUiState
 import com.nispax.lockd.data.LaunchableApp
@@ -63,7 +65,9 @@ import com.nispax.lockd.ui.background.VelvetHazeBackground
 @Composable
 fun MainScreen(
     viewModel: LockdViewModel,
-    onOpenAccessibilitySettings: () -> Unit
+    onOpenMonitoringSettings: () -> Unit,
+    onProtectionChanged: (Boolean) -> Unit,
+    onRevokeConsent: () -> Unit
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     Surface(Modifier.fillMaxSize(), color = Color(0xFF08090B)) {
@@ -77,9 +81,9 @@ fun MainScreen(
                         state = state,
                         onAcceptDisclosure = viewModel::acceptDisclosure,
                         onSetLocked = viewModel::setLocked,
-                        onSetProtection = viewModel::setProtection,
-                        onRevokeConsent = viewModel::revokeMonitoringConsent,
-                        onOpenAccessibilitySettings = onOpenAccessibilitySettings
+                        onSetProtection = onProtectionChanged,
+                        onRevokeConsent = onRevokeConsent,
+                        onOpenMonitoringSettings = onOpenMonitoringSettings
                     )
                 }
             }
@@ -136,22 +140,30 @@ private fun AppProtectionScreen(
     onSetLocked: (String, Boolean) -> Unit,
     onSetProtection: (Boolean) -> Unit,
     onRevokeConsent: () -> Unit,
-    onOpenAccessibilitySettings: () -> Unit
+    onOpenMonitoringSettings: () -> Unit
 ) {
     var search by remember { mutableStateOf("") }
     var disclosureChecked by remember(state.settings.disclosureAccepted) { mutableStateOf(state.settings.disclosureAccepted) }
-    val canConfigure = state.settings.hasPin && state.settings.disclosureAccepted && state.accessibilityEnabled
+    val usageBackend = BuildConfig.USAGE_ACCESS_BACKEND
+    val canConfigure = state.settings.hasPin && state.settings.disclosureAccepted && state.monitoringAccessEnabled
     val filteredApps = remember(state.apps, search) {
         if (search.isBlank()) state.apps else state.apps.filter {
             it.label.contains(search, ignoreCase = true) || it.packageName.contains(search, ignoreCase = true)
         }
     }
 
+    val monitorTitle = if (usageBackend) "Usage Access monitoring" else "Accessibility access"
+    val monitorDisclosure = if (usageBackend) {
+        "Lockd uses Usage Access to read recent app-activity events and identify the package name of the app in the foreground. It uses Display over other apps to place the Lockd PIN shield above apps you choose. It does not read screen text, notification content, or passwords entered into other apps. The only secret it processes is the Lockd PIN you enter into Lockd’s own shield, which is verified locally. Lockd runs a foreground service while protection is enabled; Android shows its active-service status, and a notification is shown when your notification settings allow it."
+    } else {
+        "Lockd uses Android’s AccessibilityService only to detect the package name of the app that comes to the foreground, so it can show a lock screen for apps you select. It does not read screen text, inspect window content, collect passwords, or send this information off your device."
+    }
+
     Column(Modifier.fillMaxSize()) {
         Column(Modifier.padding(start = 24.dp, end = 24.dp, top = 28.dp, bottom = 16.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
-                    Text("LOCKD", fontSize = 12.sp, letterSpacing = 3.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text("LOCKD", fontSize = 12.sp, letterSpacing = 3.sp, color = Color(0xFFF2F2F4))
                     Text("Your apps. Your privacy.", fontSize = 25.sp, fontWeight = FontWeight.SemiBold)
                 }
                 Box(Modifier.size(42.dp).background(Color(0xFF1D1E23), RoundedCornerShape(14.dp)), contentAlignment = Alignment.Center) {
@@ -163,12 +175,20 @@ private fun AppProtectionScreen(
                 Column(Modifier.fillMaxWidth().padding(18.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text("Protection", fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
-                        Switch(checked = state.settings.protectionEnabled, onCheckedChange = onSetProtection, enabled = state.accessibilityEnabled)
+                        Switch(
+                            checked = state.settings.protectionEnabled,
+                            onCheckedChange = onSetProtection,
+                            enabled = state.monitoringAccessEnabled
+                        )
                     }
                     Text(
                         when {
                             !state.settings.disclosureAccepted -> "Review and enable app monitoring to get started."
-                            !state.accessibilityEnabled -> "Accessibility access is off. Protection is inactive."
+                            !state.monitoringAccessEnabled -> if (usageBackend) {
+                                "Usage Access and Display over other apps must both be granted."
+                            } else {
+                                "Accessibility access is off. Protection is inactive."
+                            }
                             !state.settings.protectionEnabled -> "Protection is paused."
                             else -> "Lockd is monitoring app switches locally."
                         },
@@ -178,22 +198,45 @@ private fun AppProtectionScreen(
                 }
             }
             Spacer(Modifier.height(14.dp))
-            if (state.settings.disclosureAccepted && state.accessibilityEnabled) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text("Accessibility access is active", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp, modifier = Modifier.weight(1f))
-                    androidx.compose.material3.TextButton(onClick = onOpenAccessibilitySettings) { Text("Manage") }
-                    androidx.compose.material3.TextButton(onClick = onRevokeConsent) { Text("Revoke consent") }
+            if (state.settings.disclosureAccepted && state.monitoringAccessEnabled) {
+                Surface(
+                    color = Color(0xE614151A),
+                    shape = RoundedCornerShape(12.dp)
+                ) {
+                    Row(
+                        Modifier.fillMaxWidth().padding(start = 12.dp, end = 4.dp, top = 2.dp, bottom = 2.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            if (usageBackend) "Usage and overlay access are active" else "Accessibility access is active",
+                            color = Color(0xFFE7E7EC),
+                            fontSize = 12.sp,
+                            modifier = Modifier.weight(1f)
+                        )
+                        androidx.compose.material3.TextButton(onClick = onOpenMonitoringSettings) { Text("Manage") }
+                        androidx.compose.material3.TextButton(onClick = onRevokeConsent) { Text("Revoke consent") }
+                    }
                 }
             }
-            if (!state.settings.disclosureAccepted || !state.accessibilityEnabled) {
+            if (!state.settings.disclosureAccepted || !state.monitoringAccessEnabled) {
                 Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF191A1F)), shape = RoundedCornerShape(18.dp)) {
-                    Column(Modifier.padding(18.dp)) {
-                        Text("Accessibility access", fontWeight = FontWeight.SemiBold)
+                    Column(Modifier.fillMaxWidth().padding(18.dp)) {
+                        Text(monitorTitle, fontWeight = FontWeight.SemiBold)
                         Spacer(Modifier.height(8.dp))
-                        Text(
-                            "Lockd uses Android’s AccessibilityService only to detect the package name of the app that comes to the foreground, so it can show a lock screen for apps you select. It does not read screen text, inspect window content, collect passwords, or send this information off your device.",
-                            fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
+                        Text(monitorDisclosure, fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        if (usageBackend) {
+                            Spacer(Modifier.height(12.dp))
+                            Text(
+                                "Usage access: " + if (state.usageAccessEnabled) "Granted" else "Not granted",
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                fontSize = 12.sp
+                            )
+                            Text(
+                                "Display over other apps: " + if (state.overlayPermissionEnabled) "Granted" else "Not granted",
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                fontSize = 12.sp
+                            )
+                        }
                         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 10.dp)) {
                             Checkbox(checked = disclosureChecked, onCheckedChange = { disclosureChecked = it })
                             Text("I understand and agree to this use.", fontSize = 13.sp)
@@ -201,8 +244,8 @@ private fun AppProtectionScreen(
                         Button(
                             onClick = {
                                 if (disclosureChecked) {
-                                    onAcceptDisclosure()
-                                    onOpenAccessibilitySettings()
+                                    if (!state.settings.disclosureAccepted) onAcceptDisclosure()
+                                    onOpenMonitoringSettings()
                                 } else {
                                     onRevokeConsent()
                                 }
@@ -213,35 +256,46 @@ private fun AppProtectionScreen(
                             Text(
                                 when {
                                     !state.settings.disclosureAccepted -> "Agree & continue"
+                                    usageBackend -> "Continue permission setup"
                                     disclosureChecked -> "Open Android settings"
                                     else -> "Revoke consent"
                                 }
                             )
-                        }
-                        if (state.accessibilityEnabled && !state.settings.disclosureAccepted) {
-                            androidx.compose.material3.TextButton(
-                                onClick = onOpenAccessibilitySettings,
-                                modifier = Modifier.fillMaxWidth()
-                            ) { Text("Open Android settings to disable Lockd") }
                         }
                     }
                 }
             } else {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text("Protected apps", style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
-                    Text("${state.settings.lockedPackages.size} locked", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp)
+                    Text("${state.settings.lockedPackages.size} locked", color = Color(0xFFF2F2F4), fontSize = 12.sp)
                 }
                 Spacer(Modifier.height(12.dp))
                 OutlinedTextField(
-                    value = search, onValueChange = { search = it }, modifier = Modifier.fillMaxWidth(),
-                    singleLine = true, placeholder = { Text("Search installed apps") },
+                    value = search,
+                    onValueChange = { search = it },
+                    modifier = Modifier.fillMaxWidth(),
+                    singleLine = true,
+                    placeholder = { Text("Search installed apps") },
                     leadingIcon = { Icon(Icons.Outlined.Search, contentDescription = null) },
+                    colors = OutlinedTextFieldDefaults.colors(
+                        focusedTextColor = Color(0xFFF2F2F4),
+                        unfocusedTextColor = Color(0xFFF2F2F4),
+                        focusedContainerColor = Color(0xEE121317),
+                        unfocusedContainerColor = Color(0xEE121317),
+                        focusedPlaceholderColor = Color(0xFFBFC0C8),
+                        unfocusedPlaceholderColor = Color(0xFFBFC0C8),
+                        focusedLeadingIconColor = Color(0xFFD9DAE0),
+                        unfocusedLeadingIconColor = Color(0xFFD9DAE0),
+                        focusedBorderColor = Color(0xFFE1E1E7),
+                        unfocusedBorderColor = Color(0xFF8C8D96),
+                        cursorColor = Color.White
+                    ),
                     shape = RoundedCornerShape(14.dp)
                 )
             }
         }
 
-        if (state.settings.disclosureAccepted && state.accessibilityEnabled) {
+        if (state.settings.disclosureAccepted && state.monitoringAccessEnabled) {
             if (state.loadingApps) {
                 Text("Loading apps…", color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(24.dp))
             } else if (filteredApps.isEmpty()) {

@@ -1,10 +1,11 @@
 package com.nispax.lockd.data
 
-/** System control surfaces that Lockd must never intercept or offer as lock targets. */
+/** System control surfaces and Lockd variants that must never be offered as lock targets. */
 object LockdSystemPackages {
     val excluded = setOf(
         "com.nispax.lockd",
         "com.nispax.lockd.debug",
+        "com.nispax.lockd.usage",
         "com.android.settings",
         "com.android.systemui",
         "com.android.packageinstaller",

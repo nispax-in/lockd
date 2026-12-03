@@ -28,6 +28,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -52,8 +53,10 @@ fun LockScreen(
     appLabel: String,
     errorMessage: String?,
     biometricAvailable: Boolean,
+    isStopProtection: Boolean,
     onSubmitPin: (String) -> Unit,
-    onBiometric: () -> Unit
+    onBiometric: () -> Unit,
+    onForgotPin: () -> Unit
 ) {
     var pin by remember { mutableStateOf("") }
     Surface(Modifier.fillMaxSize(), color = Color(0xFF08090B)) {
@@ -65,53 +68,81 @@ fun LockScreen(
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.Center
             ) {
-            Box(
-                Modifier.size(68.dp).background(Color(0xFF1A1B20), CircleShape),
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(Icons.Outlined.Lock, contentDescription = null, tint = Color.White, modifier = Modifier.size(28.dp))
-            }
-            Spacer(Modifier.height(26.dp))
-            Text("LOCKD", fontSize = 12.sp, letterSpacing = 4.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            Spacer(Modifier.height(12.dp))
-            Text("${appLabel} is locked", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.SemiBold)
-            Spacer(Modifier.height(8.dp))
-            Text("Authenticate to continue", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 14.sp)
-            Spacer(Modifier.height(30.dp))
-            OutlinedTextField(
-                value = pin,
-                onValueChange = { pin = it.filter { char -> char in '0'..'9' }.take(12) },
-                modifier = Modifier.fillMaxWidth(),
-                label = { Text("Lockd PIN") },
-                singleLine = true,
-                visualTransformation = PasswordVisualTransformation(),
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword, imeAction = ImeAction.Done),
-                keyboardActions = KeyboardActions(onDone = {
-                    if (pin.length in 4..12) {
-                        onSubmitPin(pin)
-                        pin = ""
-                    }
-                }),
-                shape = RoundedCornerShape(14.dp)
-            )
-            errorMessage?.let {
+                Box(
+                    Modifier.size(68.dp).background(Color(0xFF1A1B20), CircleShape),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(Icons.Outlined.Lock, contentDescription = null, tint = Color.White, modifier = Modifier.size(28.dp))
+                }
+                Spacer(Modifier.height(26.dp))
+                Text("LOCKD", fontSize = 12.sp, letterSpacing = 4.sp, color = Color(0xFFF2F2F4))
+                Spacer(Modifier.height(12.dp))
+                Text(
+                    if (isStopProtection) "Stop Lockd protection?" else "$appLabel is locked",
+                    style = MaterialTheme.typography.headlineSmall,
+                    fontWeight = FontWeight.SemiBold,
+                    color = Color(0xFFF7F7F8)
+                )
                 Spacer(Modifier.height(8.dp))
-                Text(it, color = Color(0xFFE18B8B), fontSize = 12.sp)
-            }
-            Spacer(Modifier.height(18.dp))
-            Button(
-                onClick = { onSubmitPin(pin); pin = "" },
-                enabled = pin.length in 4..12,
-                modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
-                shape = RoundedCornerShape(14.dp)
-            ) { Text("Unlock") }
-            if (biometricAvailable) {
-                TextButton(onClick = onBiometric, modifier = Modifier.padding(top = 8.dp)) {
-                    Icon(Icons.Outlined.Fingerprint, contentDescription = null, modifier = Modifier.size(18.dp))
-                    Text("  Use biometrics / device screen lock")
+                Text(
+                    if (isStopProtection) "Enter your Lockd PIN to turn protection off." else "Authenticate to continue",
+                    color = Color(0xFFE0E0E5),
+                    fontSize = 14.sp
+                )
+                Spacer(Modifier.height(30.dp))
+                OutlinedTextField(
+                    value = pin,
+                    onValueChange = { pin = it.filter { char -> char in '0'..'9' }.take(12) },
+                    modifier = Modifier.fillMaxWidth(),
+                    label = { Text("Lockd PIN") },
+                    singleLine = true,
+                    visualTransformation = PasswordVisualTransformation(),
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword, imeAction = ImeAction.Done),
+                    keyboardActions = KeyboardActions(onDone = {
+                        if (pin.length in 4..12) {
+                            onSubmitPin(pin)
+                            pin = ""
+                        }
+                    }),
+                    colors = OutlinedTextFieldDefaults.colors(
+                        focusedTextColor = Color.White,
+                        unfocusedTextColor = Color.White,
+                        focusedContainerColor = Color(0xEE121317),
+                        unfocusedContainerColor = Color(0xEE121317),
+                        focusedLabelColor = Color(0xFFE6E6EB),
+                        unfocusedLabelColor = Color(0xFFBFC0C8),
+                        focusedBorderColor = Color(0xFFE1E1E7),
+                        unfocusedBorderColor = Color(0xFF85868F),
+                        cursorColor = Color.White
+                    ),
+                    shape = RoundedCornerShape(14.dp)
+                )
+                errorMessage?.let {
+                    Spacer(Modifier.height(8.dp))
+                    Text(it, color = Color(0xFFFF9A9A), fontSize = 12.sp)
+                }
+                Spacer(Modifier.height(18.dp))
+                Button(
+                    onClick = { onSubmitPin(pin); pin = "" },
+                    enabled = pin.length in 4..12,
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+                    shape = RoundedCornerShape(14.dp)
+                ) {
+                    Text(if (isStopProtection) "Stop protection" else "Unlock")
+                }
+                if (biometricAvailable) {
+                    TextButton(onClick = onBiometric, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).padding(top = 4.dp)) {
+                        Icon(Icons.Outlined.Fingerprint, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Text("  Use biometrics")
+                    }
+                }
+                TextButton(
+                    onClick = onForgotPin,
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
+                ) {
+                    Text("Forgot PIN?")
                 }
             }
         }
     }
-}
 }

@@ -20,17 +20,36 @@ android {
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
     buildTypes {
+        debug {
+            applicationIdSuffix = ".debug"
+            buildConfigField("boolean", "USAGE_ACCESS_BACKEND", "false")
+        }
         release {
             isMinifyEnabled = true
+            buildConfigField("boolean", "USAGE_ACCESS_BACKEND", "false")
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
         }
-        debug { applicationIdSuffix = ".debug" }
+        create("usageAccess") {
+            initWith(getByName("debug"))
+            applicationIdSuffix = ".usage"
+            versionNameSuffix = "-usage"
+            buildConfigField("boolean", "USAGE_ACCESS_BACKEND", "true")
+            matchingFallbacks += listOf("debug")
+            signingConfig = signingConfigs.getByName("debug")
+        }
     }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
     }
-    buildFeatures { compose = true }
+    sourceSets {
+        getByName("debug").java.srcDir("src/accessibility/java")
+        getByName("release").java.srcDir("src/accessibility/java")
+    }
+    buildFeatures {
+        compose = true
+        buildConfig = true
+    }
     packaging { resources.excludes += "/META-INF/{AL2.0,LGPL2.1}" }
 }
 
@@ -41,7 +60,6 @@ kotlin {
 }
 
 dependencies {
-    // Compose 1.11.x is the latest stable line before Compose 1.12 requires API 37 / AGP 9.1+.
     val composeBom = platform("androidx.compose:compose-bom:2026.06.01")
     implementation(composeBom)
     androidTestImplementation(composeBom)
@@ -58,6 +76,7 @@ dependencies {
     implementation("androidx.biometric:biometric:1.1.0")
     implementation("androidx.fragment:fragment-ktx:1.8.9")
     debugImplementation("androidx.compose.ui:ui-tooling")
+    add("usageAccessImplementation", "androidx.compose.ui:ui-tooling")
     testImplementation("junit:junit:4.13.2")
     androidTestImplementation("androidx.test.ext:junit:1.3.0")
     androidTestImplementation("androidx.test.espresso:espresso-core:3.7.0")
