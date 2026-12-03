@@ -15,7 +15,7 @@
     <application
         android:name=".LockdApplication"
         android:allowBackup="false"
-        android:icon="@drawable/ic_lockd"
+        android:icon="@drawable/lockd_logo"
         android:label="Lockd"
         android:supportsRtl="true"
         android:theme="@style/Theme.Lockd"

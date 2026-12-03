@@ -1,5 +1,6 @@
 package com.nispax.lockd.ui
 
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -40,6 +41,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
@@ -68,12 +71,12 @@ fun LockScreen(
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.Center
             ) {
-                Box(
-                    Modifier.size(68.dp).background(Color(0xFF1A1B20), CircleShape),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Icon(Icons.Outlined.Lock, contentDescription = null, tint = Color.White, modifier = Modifier.size(28.dp))
-                }
+                Image(
+                    painter = painterResource(com.nispax.lockd.R.drawable.lockd_logo),
+                    contentDescription = "Lockd logo",
+                    contentScale = ContentScale.Fit,
+                    modifier = Modifier.size(88.dp)
+                )
                 Spacer(Modifier.height(26.dp))
                 Text("LOCKD", fontSize = 12.sp, letterSpacing = 4.sp, color = Color(0xFFF2F2F4))
                 Spacer(Modifier.height(12.dp))

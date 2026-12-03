@@ -48,6 +48,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
@@ -166,9 +167,12 @@ private fun AppProtectionScreen(
                     Text("LOCKD", fontSize = 12.sp, letterSpacing = 3.sp, color = Color(0xFFF2F2F4))
                     Text("Your apps. Your privacy.", fontSize = 25.sp, fontWeight = FontWeight.SemiBold)
                 }
-                Box(Modifier.size(42.dp).background(Color(0xFF1D1E23), RoundedCornerShape(14.dp)), contentAlignment = Alignment.Center) {
-                    Icon(Icons.Outlined.Lock, contentDescription = null, tint = Color.White)
-                }
+                Image(
+                    painter = painterResource(com.nispax.lockd.R.drawable.lockd_logo),
+                    contentDescription = "Lockd logo",
+                    contentScale = ContentScale.Fit,
+                    modifier = Modifier.size(52.dp)
+                )
             }
             Spacer(Modifier.height(20.dp))
             Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF141519)), shape = RoundedCornerShape(18.dp)) {
@@ -345,7 +349,10 @@ private fun AppRow(
 
 @Composable
 private fun BrandMark() {
-    Box(Modifier.size(52.dp).background(Color(0xFF1D1E23), RoundedCornerShape(17.dp)), contentAlignment = Alignment.Center) {
-        Icon(Icons.Outlined.Lock, contentDescription = null, tint = Color.White, modifier = Modifier.size(23.dp))
-    }
+    Image(
+        painter = painterResource(com.nispax.lockd.R.drawable.lockd_logo),
+        contentDescription = "Lockd logo",
+        contentScale = ContentScale.Fit,
+        modifier = Modifier.size(72.dp)
+    )
 }
