@@ -91,6 +91,10 @@ class LockdViewModel(application: Application) : AndroidViewModel(application) {
         viewModelScope.launch { repository.setProtectionEnabled(enabled) }
     }
 
+    fun setRelockTimeout(timeoutMillis: Long) {
+        viewModelScope.launch { repository.setRelockTimeoutMillis(timeoutMillis) }
+    }
+
     fun revokeMonitoringConsent() {
         viewModelScope.launch { repository.revokeMonitoringConsent() }
     }

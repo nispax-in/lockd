@@ -68,6 +68,7 @@ class AppLockAccessibilityService : AccessibilityService(), LockShieldController
                 foregroundTracker.reset()
                 lastQueuedPackage = null
                 authenticationEpoch++
+                scope.launch { lockdRepository.clearAllBackgroundGracePeriods() }
                 removeShield()
             }
         }
@@ -91,6 +92,7 @@ class AppLockAccessibilityService : AccessibilityService(), LockShieldController
                     monitoringEnabled = settings.disclosureAccepted && settings.protectionEnabled
                     if (!monitoringEnabled) {
                         LockSession.clear()
+                        lockdRepository.clearAllBackgroundGracePeriods()
                         foregroundTracker.reset()
                         lastQueuedPackage = null
                         withContext(Dispatchers.Main) { removeShield() }
@@ -124,15 +126,25 @@ class AppLockAccessibilityService : AccessibilityService(), LockShieldController
         when (val transition = foregroundTracker.observe(packageName, homePackages, transientPackages)) {
             ForegroundTracker.Result.Ignored -> return
             is ForegroundTracker.Result.Home -> {
-                transition.previousPackage?.let(LockSession::clear)
+                backgroundPackageIfUnlocked(transition.previousPackage)
                 withContext(Dispatchers.Main) { removeShield() }
                 return
             }
-            is ForegroundTracker.Result.AppChanged -> transition.previousPackage?.let(LockSession::clear)
+            is ForegroundTracker.Result.AppChanged -> backgroundPackageIfUnlocked(transition.previousPackage)
             is ForegroundTracker.Result.SameApp -> Unit
         }
 
-        if (!lockdRepository.isLocked(packageName) || LockSession.isUnlocked(packageName)) {
+        if (!lockdRepository.isLocked(packageName)) {
+            lockdRepository.clearBackgroundGracePeriod(packageName)
+            withContext(Dispatchers.Main) { removeShield() }
+            return
+        }
+        if (LockSession.isUnlocked(packageName)) {
+            withContext(Dispatchers.Main) { removeShield() }
+            return
+        }
+        if (lockdRepository.consumeBackgroundGracePeriod(packageName)) {
+            LockSession.unlock(packageName)
             withContext(Dispatchers.Main) { removeShield() }
             return
         }
@@ -140,6 +152,14 @@ class AppLockAccessibilityService : AccessibilityService(), LockShieldController
             showShield(packageName)
             launchLockActivity(packageName)
         }
+    }
+
+    private suspend fun backgroundPackageIfUnlocked(packageName: String?) {
+        if (packageName.isNullOrBlank()) return
+        if (LockSession.isUnlocked(packageName) && lockdRepository.isLocked(packageName)) {
+            lockdRepository.recordAppBackgrounded(packageName)
+        }
+        LockSession.clear(packageName)
     }
 
     private fun showShield(packageName: String) {
@@ -321,6 +341,7 @@ class AppLockAccessibilityService : AccessibilityService(), LockShieldController
 
     override fun onInterrupt() {
         LockSession.clear()
+        scope.launch { lockdRepository.clearAllBackgroundGracePeriods() }
         foregroundTracker.reset()
         lastQueuedPackage = null
         authenticationEpoch++
@@ -330,6 +351,7 @@ class AppLockAccessibilityService : AccessibilityService(), LockShieldController
     override fun onDestroy() {
         try { unregisterReceiver(screenReceiver) } catch (_: IllegalArgumentException) { }
         removeShield()
+        scope.launch { lockdRepository.clearAllBackgroundGracePeriods() }
         foregroundTracker.reset()
         lastQueuedPackage = null
         authenticationEpoch++

@@ -89,8 +89,12 @@ class UsageAccessMonitoringService : Service(), LockShieldController {
             if (intent?.action == Intent.ACTION_SCREEN_OFF) {
                 LockSession.clear()
                 activePackage = null
+                eventReducer?.reset()
                 authenticationEpoch++
-                serviceScope.launch { withContext(Dispatchers.Main) { removeShield() } }
+                serviceScope.launch {
+                    lockdRepository.clearAllBackgroundGracePeriods()
+                    withContext(Dispatchers.Main) { removeShield() }
+                }
             }
         }
     }
@@ -131,6 +135,8 @@ class UsageAccessMonitoringService : Service(), LockShieldController {
                     val enabled = settings.disclosureAccepted && settings.protectionEnabled
                     monitoringEnabled = enabled
                     if (!enabled) {
+                        lockdRepository.clearAllBackgroundGracePeriods()
+                        LockSession.clear()
                         withContext(Dispatchers.Main) { removeShield() }
                         stopForeground(STOP_FOREGROUND_REMOVE)
                         stopSelf()
@@ -146,6 +152,7 @@ class UsageAccessMonitoringService : Service(), LockShieldController {
                     if (monitoringEnabled) {
                         if (!UsageAccessPermission.isReady(this@UsageAccessMonitoringService)) {
                             Log.w(TAG, "Usage or overlay access was revoked; stopping protection")
+                            lockdRepository.clearAllBackgroundGracePeriods()
                             stopSelf()
                             break
                         }
@@ -203,24 +210,42 @@ class UsageAccessMonitoringService : Service(), LockShieldController {
         when (transition) {
             ForegroundTracker.Result.Ignored -> return
             is ForegroundTracker.Result.Home -> {
-                transition.previousPackage?.let(LockSession::clear)
+                backgroundPackageIfUnlocked(transition.previousPackage)
                 activePackage = null
                 withContext(Dispatchers.Main) { removeShield() }
                 return
             }
             is ForegroundTracker.Result.AppChanged -> {
-                transition.previousPackage?.let(LockSession::clear)
+                backgroundPackageIfUnlocked(transition.previousPackage)
                 activePackage = transition.currentPackage
             }
             is ForegroundTracker.Result.SameApp -> activePackage = transition.packageName
         }
 
         val target = activePackage ?: return
-        if (!lockdRepository.isLocked(target) || LockSession.isUnlocked(target)) {
+        if (!lockdRepository.isLocked(target)) {
+            lockdRepository.clearBackgroundGracePeriod(target)
+            withContext(Dispatchers.Main) { removeShield() }
+            return
+        }
+        if (LockSession.isUnlocked(target)) {
+            withContext(Dispatchers.Main) { removeShield() }
+            return
+        }
+        if (lockdRepository.consumeBackgroundGracePeriod(target)) {
+            LockSession.unlock(target)
             withContext(Dispatchers.Main) { removeShield() }
             return
         }
         withContext(Dispatchers.Main) { showShield(target) }
+    }
+
+    private suspend fun backgroundPackageIfUnlocked(packageName: String?) {
+        if (packageName.isNullOrBlank()) return
+        if (LockSession.isUnlocked(packageName) && lockdRepository.isLocked(packageName)) {
+            lockdRepository.recordAppBackgrounded(packageName)
+        }
+        LockSession.clear(packageName)
     }
 
     private fun showShield(targetPackage: String) {

@@ -12,12 +12,12 @@ class ForegroundTracker(private val ownPackage: String) {
     }
 
     @Synchronized fun observe(packageName: String, homePackages: Set<String>, transientPackages: Set<String>): Result {
-        if (packageName == ownPackage || packageName in transientPackages) return Result.Ignored
-        if (packageName in homePackages) {
+        if (packageName == ownPackage || packageName in homePackages) {
             val previous = lastRealPackage
             lastRealPackage = null
             return Result.Home(previous)
         }
+        if (packageName in transientPackages) return Result.Ignored
         val previous = lastRealPackage
         if (previous == packageName) return Result.SameApp(packageName)
         lastRealPackage = packageName

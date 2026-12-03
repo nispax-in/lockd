@@ -37,9 +37,13 @@ class UsageForegroundEventReducerTest {
         )
     }
 
-    @Test fun ignoresLockdOwnPackageSoItsSetupAndLockScreensAreNotLocked() {
+    @Test fun lockdOwnPackageEndsThePreviousProtectedAppSessionWithoutLockingLockd() {
         assertEquals(
-            ForegroundTracker.Result.Ignored,
+            ForegroundTracker.Result.AppChanged(null, "com.example.chat"),
+            reducer.onEvent(eventType = 1, packageName = "com.example.chat")
+        )
+        assertEquals(
+            ForegroundTracker.Result.Home("com.example.chat"),
             reducer.onEvent(eventType = 1, packageName = "com.nispax.lockd.usage")
         )
     }

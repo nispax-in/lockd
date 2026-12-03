@@ -27,4 +27,11 @@ class ForegroundTrackerTest {
         assertEquals(ForegroundTracker.Result.AppChanged("com.chat", "com.mail"), tracker.observe("com.mail", homes, transients))
         assertEquals(ForegroundTracker.Result.SameApp("com.mail"), tracker.observe("com.mail", homes, transients))
     }
+
+    @Test fun openingLockdEndsThePreviousAppForegroundSession() {
+        val tracker = ForegroundTracker("com.nispax.lockd")
+        tracker.observe("com.chat", homes, transients)
+        assertEquals(ForegroundTracker.Result.Home("com.chat"), tracker.observe("com.nispax.lockd", homes, transients))
+        assertEquals(ForegroundTracker.Result.AppChanged(null, "com.chat"), tracker.observe("com.chat", homes, transients))
+    }
 }

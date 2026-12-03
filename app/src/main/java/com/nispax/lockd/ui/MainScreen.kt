@@ -2,6 +2,7 @@ package com.nispax.lockd.ui
 
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -28,14 +29,17 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.material.icons.outlined.LockOpen
 import androidx.compose.material.icons.outlined.Search
+import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
@@ -43,9 +47,11 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.res.painterResource
@@ -61,6 +67,7 @@ import com.nispax.lockd.BuildConfig
 import com.nispax.lockd.LockdViewModel
 import com.nispax.lockd.MainUiState
 import com.nispax.lockd.data.LaunchableApp
+import com.nispax.lockd.data.RelockTimeouts
 import com.nispax.lockd.ui.background.VelvetHazeBackground
 
 @Composable
@@ -71,12 +78,19 @@ fun MainScreen(
     onRevokeConsent: () -> Unit
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
+    var showingSettings by rememberSaveable { mutableStateOf(false) }
     Surface(Modifier.fillMaxSize(), color = Color(0xFF08090B)) {
         Box(Modifier.fillMaxSize()) {
             VelvetHazeBackground(Modifier.fillMaxSize())
             Box(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing).imePadding()) {
                 if (!state.settings.hasPin) {
                     PinSetupScreen(onCreatePin = viewModel::setPin)
+                } else if (showingSettings) {
+                    SettingsScreen(
+                        relockTimeoutMillis = state.settings.relockTimeoutMillis,
+                        onBack = { showingSettings = false },
+                        onTimeoutSelected = viewModel::setRelockTimeout
+                    )
                 } else {
                     AppProtectionScreen(
                         state = state,
@@ -84,7 +98,8 @@ fun MainScreen(
                         onSetLocked = viewModel::setLocked,
                         onSetProtection = onProtectionChanged,
                         onRevokeConsent = onRevokeConsent,
-                        onOpenMonitoringSettings = onOpenMonitoringSettings
+                        onOpenMonitoringSettings = onOpenMonitoringSettings,
+                        onOpenSettings = { showingSettings = true }
                     )
                 }
             }
@@ -141,7 +156,8 @@ private fun AppProtectionScreen(
     onSetLocked: (String, Boolean) -> Unit,
     onSetProtection: (Boolean) -> Unit,
     onRevokeConsent: () -> Unit,
-    onOpenMonitoringSettings: () -> Unit
+    onOpenMonitoringSettings: () -> Unit,
+    onOpenSettings: () -> Unit
 ) {
     var search by remember { mutableStateOf("") }
     var disclosureChecked by remember(state.settings.disclosureAccepted) { mutableStateOf(state.settings.disclosureAccepted) }
@@ -166,6 +182,13 @@ private fun AppProtectionScreen(
                 Column(Modifier.weight(1f)) {
                     Text("LOCKD", fontSize = 12.sp, letterSpacing = 3.sp, color = Color(0xFFF2F2F4))
                     Text("Your apps. Your privacy.", fontSize = 25.sp, fontWeight = FontWeight.SemiBold)
+                }
+                IconButton(onClick = onOpenSettings) {
+                    Icon(
+                        Icons.Outlined.Settings,
+                        contentDescription = "Settings",
+                        tint = Color(0xFFE7E7EA)
+                    )
                 }
                 Image(
                     painter = painterResource(com.nispax.lockd.R.drawable.lockd_logo),
@@ -312,6 +335,98 @@ private fun AppProtectionScreen(
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun SettingsScreen(
+    relockTimeoutMillis: Long,
+    onBack: () -> Unit,
+    onTimeoutSelected: (Long) -> Unit
+) {
+    val options = listOf(
+        RelockTimeouts.IMMEDIATELY to "Immediately",
+        RelockTimeouts.FIFTEEN_SECONDS to "15 seconds",
+        RelockTimeouts.THIRTY_SECONDS to "30 seconds",
+        RelockTimeouts.DEFAULT_MILLIS to "1 minute",
+        RelockTimeouts.TWO_MINUTES to "2 minutes",
+        RelockTimeouts.FIVE_MINUTES to "5 minutes",
+        RelockTimeouts.TEN_MINUTES to "10 minutes"
+    )
+
+    Column(
+        Modifier.fillMaxSize().verticalScroll(rememberScrollState())
+            .padding(horizontal = 24.dp, vertical = 24.dp)
+    ) {
+        androidx.compose.material3.TextButton(onClick = onBack) {
+            Text("← Back")
+        }
+        Spacer(Modifier.height(8.dp))
+        Text("Settings", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.SemiBold)
+        Spacer(Modifier.height(6.dp))
+        Text(
+            "Control how quickly protected apps ask for authentication again.",
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        Spacer(Modifier.height(24.dp))
+
+        Card(
+            colors = CardDefaults.cardColors(containerColor = Color(0xFF141519)),
+            shape = RoundedCornerShape(18.dp)
+        ) {
+            Column(Modifier.fillMaxWidth().padding(18.dp)) {
+                Text("Re-lock after leaving an app", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                Spacer(Modifier.height(6.dp))
+                Text(
+                    "Choose how long an app stays temporarily unlocked after you switch away from it.",
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    fontSize = 13.sp
+                )
+                Spacer(Modifier.height(14.dp))
+                options.forEach { (millis, label) ->
+                    val recommended = millis == RelockTimeouts.DEFAULT_MILLIS
+                    Row(
+                        Modifier.fillMaxWidth()
+                            .clip(RoundedCornerShape(12.dp))
+                            .clickable { onTimeoutSelected(millis) }
+                            .padding(horizontal = 4.dp, vertical = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        RadioButton(
+                            selected = relockTimeoutMillis == millis,
+                            onClick = { onTimeoutSelected(millis) }
+                        )
+                        Text(label, modifier = Modifier.weight(1f), fontWeight = if (recommended) FontWeight.SemiBold else FontWeight.Normal)
+                        if (recommended) {
+                            Text("RECOMMENDED", color = Color(0xFF62D7DE), fontSize = 10.sp, letterSpacing = 0.7.sp)
+                        }
+                    }
+                }
+            }
+        }
+
+        Spacer(Modifier.height(16.dp))
+        Card(
+            colors = CardDefaults.cardColors(containerColor = Color(0xFF141519)),
+            shape = RoundedCornerShape(18.dp)
+        ) {
+            Column(Modifier.fillMaxWidth().padding(18.dp)) {
+                Text("How it works", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                Spacer(Modifier.height(8.dp))
+                Text(
+                    "The timer starts only after you leave a protected app. Lockd will not interrupt an app while it remains in the foreground. Return before the selected time and it stays unlocked; return after it expires and Lockd asks for your PIN or biometric.",
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    fontSize = 13.sp
+                )
+                Spacer(Modifier.height(12.dp))
+                Text(
+                    "For safety, turning the screen off or restarting the phone ends any pending grace period.",
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    fontSize = 13.sp
+                )
+            }
+        }
+        Spacer(Modifier.height(20.dp))
     }
 }
 
