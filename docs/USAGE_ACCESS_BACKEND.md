@@ -19,9 +19,11 @@ Provide a separate comparison APK that does not declare an AccessibilityService.
 3. Lockd then opens the per-app Display over other apps setting; the user must grant overlay access.
 4. When consent, protection state and both special accesses are active, the Activity starts UsageAccessMonitoringService while the app is visible.
 5. The service immediately enters foreground with an ongoing notification and a Stop protection action. Android 14+ starts it using the declared specialUse type and subtype.
-6. The service polls UsageStatsManager.queryEvents() every 350 ms and consumes only the ACTIVITY_RESUMED (API 29+) / MOVE_TO_FOREGROUND (older APIs) package transitions.
-7. UsageForegroundEventReducer feeds the existing pure ForegroundTracker, preserving the package-transition semantics and system/IME exclusions used by the Accessibility backend.
-8. When a selected package becomes active, the service adds a touchable TYPE_APPLICATION_OVERLAY shield with Lockd PIN entry. The shield also offers a Lockd-owned Activity for biometric unlock or PIN recovery. A valid Lockd PIN or enrolled strong biometric unlocks only that package's in-memory session. Home, screen-off, app changes and service teardown clear the relevant session state.
+6. The service runs as a sticky foreground service. On every fresh monitoring session, it clears process-local authentication and persisted background grace windows before monitoring resumes. This applies to both system-initiated sticky restarts and manual re-enabling.
+7. At startup, the service replays up to 24 hours of foreground transition history so a protected app that remained open longer than a few seconds is not missed. It skips historical replay while the display is off or keyguard is showing, preventing an old app from being treated as foreground on the lock screen.
+8. The service polls UsageStatsManager.queryEvents() every 350 ms and consumes only the ACTIVITY_RESUMED (API 29+) / MOVE_TO_FOREGROUND (older APIs) package transitions.
+9. UsageForegroundEventReducer feeds the existing pure ForegroundTracker, preserving the package-transition semantics and system/IME exclusions used by the Accessibility backend.
+10. When a selected package becomes active, the service adds a touchable TYPE_APPLICATION_OVERLAY shield with Lockd PIN entry. The shield also offers a Lockd-owned Activity for biometric unlock or PIN recovery. A valid Lockd PIN or enrolled strong biometric unlocks only that package's in-memory session. Home, screen-off, app changes and service teardown clear the relevant session state.
 
 ## Privacy boundaries
 

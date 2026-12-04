@@ -167,11 +167,9 @@ class UsageAccessMonitoringService : Service(), LockShieldController {
                 isKeyguardLocked = keyguardManager.isKeyguardLocked
             )
             pollingJob = serviceScope.launch {
-                // A process/service restart must not preserve a previously authenticated
-                // background grace window. The foreground app is re-authenticated below.
-                if (isStickyRecovery) {
-                    lockdRepository.clearAllBackgroundGracePeriods()
-                }
+                // A fresh monitoring session must never inherit a previous background grace
+                // window, whether Android restarted the service or the user re-enabled it.
+                lockdRepository.clearAllBackgroundGracePeriods()
                 while (isActive) {
                     if (monitoringEnabled) {
                         if (!UsageAccessPermission.isReady(this@UsageAccessMonitoringService)) {
