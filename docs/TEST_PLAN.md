@@ -48,7 +48,9 @@ This plan is required before Lockd should be considered reliable. Passing pure J
 
 ## Lifecycle and OEM behaviour
 
-- Force-stop Lockd and relaunch; verify protection fails closed and recovers only after monitoring restarts.
+- Kill the Usage Access process without an explicit user stop, then verify START_STICKY recreates the service, clears grace windows, replays foreground history and shields a protected app that remained open longer than two seconds.
+- While the device is locked or the display is off, restart the Usage Access service; verify history replay is skipped and the lock screen is not mistaken for a protected app.
+- On API 33+, use Active apps → Stop (or `adb shell cmd activity stop-app com.nispax.lockd.usage`). Verify Android terminates Lockd and removes its notification without an app callback. Then manually open Lockd, verify the user-stop recovery notice and wait for the protection notification before launching protected apps. Do not expect automatic relaunch after the explicit OS Stop action.
 - Reboot the phone; verify no lock is assumed active until the monitoring service reconnects.
 - Test Motorola battery optimisation / adaptive battery settings and OEM background process management.
 - Test API 26, 29, 30, 33, 35, 36, and 36.1 emulators or devices where available.

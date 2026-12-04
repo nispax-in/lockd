@@ -1,6 +1,8 @@
 package com.nispax.lockd
 
 import android.Manifest
+import android.app.ActivityManager
+import android.app.ApplicationExitInfo
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
@@ -25,6 +27,7 @@ import kotlinx.coroutines.launch
 class MainActivity : ComponentActivity() {
     private val viewModel: LockdViewModel by viewModels()
     private var notificationPermissionRequested = false
+    private var checkedPreviousExit = false
 
     private val notificationPermissionLauncher =
         registerForActivityResult(ActivityResultContracts.RequestPermission()) {
@@ -48,6 +51,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onResume() {
         super.onResume()
+        showPreviousUserStopNotice()
         viewModel.refreshPermissions()
         if (BuildConfig.USAGE_ACCESS_BACKEND) {
             lifecycleScope.launch {
@@ -60,6 +64,40 @@ class MainActivity : ComponentActivity() {
                     stopUsageAccessService()
                 }
             }
+        }
+    }
+
+    /**
+     * Android does not notify an app when Task Manager's Stop action kills it. On the next
+     * user launch, use the system exit history to explain why protection had to reconnect.
+     */
+    private fun showPreviousUserStopNotice() {
+        if (checkedPreviousExit) return
+        checkedPreviousExit = true
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) return
+
+        val activityManager = getSystemService(ActivityManager::class.java) ?: return
+        val latestExit = runCatching {
+            activityManager.getHistoricalProcessExitReasons(packageName, 0, 8)
+                .maxByOrNull { it.timestamp }
+        }.getOrNull() ?: return
+
+        val preferences = getSharedPreferences(EXIT_HISTORY_PREFERENCES, MODE_PRIVATE)
+        val lastHandledTimestamp = preferences.getLong(KEY_LAST_HANDLED_EXIT_TIMESTAMP, 0L)
+        if (latestExit.timestamp <= lastHandledTimestamp) return
+
+        preferences.edit()
+            .putLong(KEY_LAST_HANDLED_EXIT_TIMESTAMP, latestExit.timestamp)
+            .apply()
+
+        if (latestExit.reason == ApplicationExitInfo.REASON_USER_REQUESTED ||
+            latestExit.reason == ApplicationExitInfo.REASON_USER_STOPPED
+        ) {
+            Toast.makeText(
+                this,
+                "Android stopped or dismissed Lockd. Protection is reconnecting; wait for the active notification before opening protected apps.",
+                Toast.LENGTH_LONG
+            ).show()
         }
     }
 
@@ -144,5 +182,10 @@ class MainActivity : ComponentActivity() {
             "com.nispax.lockd.service.UsageAccessMonitoringService"
         )
         stopService(intent)
+    }
+
+    companion object {
+        private const val EXIT_HISTORY_PREFERENCES = "lockd_runtime"
+        private const val KEY_LAST_HANDLED_EXIT_TIMESTAMP = "last_handled_exit_timestamp"
     }
 }

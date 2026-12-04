@@ -1,5 +1,6 @@
 package com.nispax.lockd.service
 
+import android.app.KeyguardManager
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
@@ -16,6 +17,7 @@ import android.content.res.ColorStateList
 import android.content.pm.ServiceInfo
 import android.os.Build
 import android.os.IBinder
+import android.os.PowerManager
 import android.text.InputFilter
 import android.text.InputType
 import android.util.Log
@@ -113,6 +115,16 @@ class UsageAccessMonitoringService : Service(), LockShieldController {
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        // START_STICKY restarts have no original Intent. Rebuild foreground state from UsageEvents
+        // and invalidate process-local authentication/grace state before monitoring resumes.
+        val isStickyRecovery = intent == null
+        if (isStickyRecovery) {
+            Log.i(TAG, "Restoring protection after a system-initiated service restart")
+            LockSession.clear()
+            activePackage = null
+            eventReducer?.reset()
+        }
+
         // Stop actions are handled by LockActivity and require Lockd authentication.
         // A legacy notification PendingIntent may still target this service after an update;
         // it falls through to refresh the notification instead of bypassing authentication.
@@ -146,8 +158,20 @@ class UsageAccessMonitoringService : Service(), LockShieldController {
         }
 
         if (pollingJob == null) {
-            lastQueriedUntil = System.currentTimeMillis() - INITIAL_LOOKBACK_MS
+            val now = System.currentTimeMillis()
+            val powerManager = getSystemService(Context.POWER_SERVICE) as PowerManager
+            val keyguardManager = getSystemService(Context.KEYGUARD_SERVICE) as KeyguardManager
+            lastQueriedUntil = UsageEventRecoveryPolicy.initialQueryStartTime(
+                now = now,
+                isInteractive = powerManager.isInteractive,
+                isKeyguardLocked = keyguardManager.isKeyguardLocked
+            )
             pollingJob = serviceScope.launch {
+                // A process/service restart must not preserve a previously authenticated
+                // background grace window. The foreground app is re-authenticated below.
+                if (isStickyRecovery) {
+                    lockdRepository.clearAllBackgroundGracePeriods()
+                }
                 while (isActive) {
                     if (monitoringEnabled) {
                         if (!UsageAccessPermission.isReady(this@UsageAccessMonitoringService)) {
@@ -542,6 +566,5 @@ class UsageAccessMonitoringService : Service(), LockShieldController {
         private const val CHANNEL_ID = "lockd_protection"
         private const val NOTIFICATION_ID = 8102
         private const val POLL_INTERVAL_MS = 350L
-        private const val INITIAL_LOOKBACK_MS = 2_000L
     }
 }
