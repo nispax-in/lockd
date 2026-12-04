@@ -1,32 +1,35 @@
 # Lockd build and verification status
 
-Snapshot date: 2 December 2026
+Snapshot date: 4 December 2026
 
-## Build variants
+## Current verified source
 
-- `debug`: original AccessibilityService implementation, application ID `com.nispax.lockd.debug`.
-- `usageAccess`: isolated Usage Access + application-overlay test backend, application ID `com.nispax.lockd.usage`; default debug signing only.
+- Main branch source commit: `08f91b54110d281556fe6c8dce8e3c1cbfa4edac`
+- CI workflow: [Lockd Android CI #65](https://github.com/nispax-in/lockd/actions/runs/47316842763)
+- Result: **success**.
+- Passed: `lintDebug`, `testDebugUnitTest` (24 tests), `assembleDebug`, `lintUsageAccess`, `testUsageAccessUnitTest` (24 tests), and `assembleUsageAccess`.
+- Passed: merged-manifest and DEX isolation checks proving the Usage Access APK contains its monitor service and required permissions, while the Accessibility service declaration and class are absent.
+- Separate artifacts uploaded: Accessibility debug APK, Usage Access debug APK and verification reports. These CI artifacts expire on 18 December 2026.
+- Both APKs use the automatically generated debug signing configuration. They are test builds, not release-signed APKs.
 
-## Verified CI run
+## Recovery changes in this build
 
-- Workflow run: [Lockd Android CI #22](https://github.com/nispax-in/lockd/actions/runs/46911279467)
-- Source commit: `3053379afb12d3041440606ac6f01fcab5f1c7d0`
-- Passed: `lintDebug`, `testDebugUnitTest`, `assembleDebug`, `lintUsageAccess`, `testUsageAccessUnitTest`, `assembleUsageAccess`.
-- Passed: additional merged-manifest and DEX checks proving the Usage Access manifest contains the Usage Access monitor service and its required special-access/foreground-service permissions, while the Accessibility service declaration and class are absent from the Usage Access APK.
-- Separate artifacts uploaded: Accessibility debug APK, Usage Access debug APK and verification reports.
-- Both APK variants use the automatically generated debug signing configuration. No upload/release keystore is present or needed for this test build.
+- A fresh Usage Access monitoring session clears process-local authentication and all persisted background grace windows before monitoring.
+- A sticky foreground-service restart reinitializes foreground state from up to 24 hours of recent Usage Events. The historical scan is skipped while the display is off or keyguard is showing.
+- The next user launch checks Android process exit history and explains when Android previously stopped or dismissed Lockd.
+- A test covers historical foreground reconstruction; separate tests cover the recovery-window policy and screen/keyguard guards.
 
-## Usage Access runtime status
+## Platform boundary
 
-CI verifies compilation, lint, unit tests, APK packaging and variant isolation. It does **not** verify how the Android framework schedules UsageEvents, whether the overlay covers app content quickly enough, foreground-service survival or Motorola-specific behaviour.
+Android 13+ Active apps → Stop is an explicit OS action: Android terminates the app process and removes its foreground-service notification without sending an app callback. Lockd cannot reliably restart itself immediately after that action. When the user next opens Lockd, the existing consent, protection setting and special-access permissions are used to reconnect monitoring. The user should wait for the active notification before opening protected apps.
 
-Still requires physical-device testing on the Motorola Edge 50 Pro / Android 16:
+## Physical-device validation still required
 
-- Fresh install and side-by-side install with the Accessibility debug variant.
-- Grant Usage Access, Display over other apps and notification permission.
-- Start/stop the service, notification Stop action, permission revocation and process restart.
-- Lock-screen overlay timing, correct/incorrect PIN, app switching, Home/Recents, screen-off/on, keyboard, split-screen and Motorola battery management.
-- Measure first-frame exposure. Usage Access is polled, not an immediate callback; this backend is not yet proven to provide the same lock-before-content behaviour as Accessibility.
-- Google Play policy acceptance for the `specialUse` foreground-service use case is not verified.
+CI does not prove Android framework scheduling, overlay timing or OEM lifecycle behaviour. Test on the Motorola Edge 50 Pro / Android 16:
 
-A green CI run is not a substitute for physical-device verification. The Usage Access backend remains experimental until those tests pass.
+- Process kill and sticky-service restart while a protected app remains open.
+- Active apps → Stop, manual relaunch, recovery notice and protection reconnection.
+- Recents swipe, battery optimisation, screen-off/on, keyguard, split-screen and permission revocation.
+- Correct/incorrect PIN, biometric flow and lock-shield timing / first-frame exposure.
+
+Lockd remains an experimental app-lock prototype, not an OS security boundary. The Usage Access backend is not proven equivalent to the Accessibility backend until those physical-device checks pass.
