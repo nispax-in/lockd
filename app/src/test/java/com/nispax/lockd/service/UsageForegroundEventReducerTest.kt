@@ -58,10 +58,7 @@ class UsageForegroundEventReducerTest {
             ForegroundTracker.Result.AppChanged(null, "com.example.chat"),
             recovered.onEvent(eventType = 1, packageName = "com.example.chat")
         )
-        assertEquals(
-            ForegroundTracker.Result.Ignored,
-            recovered.onEvent(eventType = 2, packageName = "com.example.chat")
-        )
+        assertNull(recovered.onEvent(eventType = 2, packageName = "com.example.chat"))
         assertEquals(
             ForegroundTracker.Result.Ignored,
             recovered.onEvent(eventType = 1, packageName = "com.android.systemui")
