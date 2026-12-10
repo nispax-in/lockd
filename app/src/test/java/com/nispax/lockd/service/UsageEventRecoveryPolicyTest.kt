@@ -11,7 +11,7 @@ class UsageEventRecoveryPolicyTest {
             now - UsageEventRecoveryPolicy.LOOKBACK_MILLIS,
             UsageEventRecoveryPolicy.initialQueryStartTime(
                 now = now,
-                isStickyRecovery = true,
+                shouldRecoverForegroundState = true,
                 isInteractive = true,
                 isKeyguardLocked = false
             )
@@ -21,7 +21,7 @@ class UsageEventRecoveryPolicyTest {
     @Test fun doesNotReplayHistoryForAnOrdinaryServiceStart() {
         val now = 1_800_000_000_000L
         assertEquals(now, UsageEventRecoveryPolicy.initialQueryStartTime(
-            now = now, isStickyRecovery = false, isInteractive = true, isKeyguardLocked = false
+            now = now, shouldRecoverForegroundState = false, isInteractive = true, isKeyguardLocked = false
         ))
     }
 
@@ -32,7 +32,7 @@ class UsageEventRecoveryPolicyTest {
             now,
             UsageEventRecoveryPolicy.initialQueryStartTime(
                 now = now,
-                isStickyRecovery = true,
+                shouldRecoverForegroundState = true,
                 isInteractive = false,
                 isKeyguardLocked = false
             )
@@ -46,7 +46,7 @@ class UsageEventRecoveryPolicyTest {
             now,
             UsageEventRecoveryPolicy.initialQueryStartTime(
                 now = now,
-                isStickyRecovery = true,
+                shouldRecoverForegroundState = true,
                 isInteractive = true,
                 isKeyguardLocked = true
             )
@@ -58,7 +58,7 @@ class UsageEventRecoveryPolicyTest {
             0L,
             UsageEventRecoveryPolicy.initialQueryStartTime(
                 now = 100L,
-                isStickyRecovery = true,
+                shouldRecoverForegroundState = true,
                 isInteractive = true,
                 isKeyguardLocked = false
             )

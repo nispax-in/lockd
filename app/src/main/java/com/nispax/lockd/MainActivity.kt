@@ -17,6 +17,10 @@ import androidx.activity.viewModels
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.content.ContextCompat
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import com.nispax.lockd.service.UsageAccessRecoveryAlarm
 import androidx.lifecycle.lifecycleScope
 import com.nispax.lockd.service.UsageAccessPermission
 import com.nispax.lockd.ui.MainScreen
@@ -28,6 +32,7 @@ class MainActivity : ComponentActivity() {
     private val viewModel: LockdViewModel by viewModels()
     private var notificationPermissionRequested = false
     private var checkedPreviousExit = false
+    private var recoveryAlarmAccessGranted by mutableStateOf(false)
 
     private val notificationPermissionLauncher =
         registerForActivityResult(ActivityResultContracts.RequestPermission()) {
@@ -37,13 +42,16 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+        recoveryAlarmAccessGranted = UsageAccessRecoveryAlarm.canScheduleExactAlarms(this)
         setContent {
             LockdTheme {
                 MainScreen(
                     viewModel = viewModel,
                     onOpenMonitoringSettings = ::openMonitoringSettings,
                     onProtectionChanged = ::onProtectionChanged,
-                    onRevokeConsent = ::onRevokeConsent
+                    onRevokeConsent = ::onRevokeConsent,
+                    recoveryAlarmAccessGranted = recoveryAlarmAccessGranted,
+                    onOpenRecoveryAlarmSettings = ::openRecoveryAlarmSettings
                 )
             }
         }
@@ -53,6 +61,7 @@ class MainActivity : ComponentActivity() {
         super.onResume()
         showPreviousUserStopNotice()
         viewModel.refreshPermissions()
+        recoveryAlarmAccessGranted = UsageAccessRecoveryAlarm.canScheduleExactAlarms(this)
         if (BuildConfig.USAGE_ACCESS_BACKEND) {
             lifecycleScope.launch {
                 val settings = lockdRepository.settings.first()
@@ -95,7 +104,7 @@ class MainActivity : ComponentActivity() {
         ) {
             Toast.makeText(
                 this,
-                "Android stopped or dismissed Lockd. Protection is reconnecting; wait for the active notification before opening protected apps.",
+                "Android previously stopped Lockd. Check that the active Lockd notification is present before opening protected apps.",
                 Toast.LENGTH_LONG
             ).show()
         }
@@ -119,6 +128,23 @@ class MainActivity : ComponentActivity() {
         }
         runCatching { startActivity(intent) }
             .onFailure { startActivity(Intent(Settings.ACTION_SETTINGS)) }
+    }
+
+    private fun openRecoveryAlarmSettings() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return
+        val intent = Intent(
+            Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM,
+            Uri.parse("package:$packageName")
+        )
+        runCatching { startActivity(intent) }
+            .onFailure { error ->
+                Log.e("LockdMainActivity", "Could not open Alarms & reminders settings", error)
+                Toast.makeText(
+                    this,
+                    "Open Settings → Special app access → Alarms & reminders → Lockd.",
+                    Toast.LENGTH_LONG
+                ).show()
+            }
     }
 
     private fun onProtectionChanged(enabled: Boolean) {
@@ -177,6 +203,7 @@ class MainActivity : ComponentActivity() {
 
     private fun stopUsageAccessService() {
         if (!BuildConfig.USAGE_ACCESS_BACKEND) return
+        UsageAccessRecoveryAlarm.cancel(this)
         val intent = Intent().setClassName(
             this,
             "com.nispax.lockd.service.UsageAccessMonitoringService"

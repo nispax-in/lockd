@@ -100,6 +100,7 @@ jobs:
               "android.permission.FOREGROUND_SERVICE_SPECIAL_USE",
               "android.permission.POST_NOTIFICATIONS",
               "android.permission.RECEIVE_BOOT_COMPLETED",
+              "android.permission.SCHEDULE_EXACT_ALARM",
           }
           missing = required - permissions
           if missing:
@@ -114,11 +115,14 @@ jobs:
               )
           usage_descriptor = b"Lcom/nispax/lockd/service/UsageAccessMonitoringService;"
           boot_descriptor = b"Lcom/nispax/lockd/service/LockdBootReceiver;"
+          alarm_descriptor = b"Lcom/nispax/lockd/service/UsageAccessRecoveryAlarmReceiver;"
           accessibility_descriptor = b"Lcom/nispax/lockd/service/AppLockAccessibilityService;"
           if usage_descriptor not in dex_data:
               raise SystemExit("UsageAccessMonitoringService class is missing from APK DEX")
           if boot_descriptor not in dex_data:
               raise SystemExit("LockdBootReceiver class is missing from Usage Access APK DEX")
+          if alarm_descriptor not in dex_data:
+              raise SystemExit("UsageAccessRecoveryAlarmReceiver class is missing from Usage Access APK DEX")
           if accessibility_descriptor in dex_data:
               raise SystemExit("Accessibility service class leaked into Usage Access APK DEX")
 
@@ -128,8 +132,10 @@ jobs:
           }
           if not any(name.endswith(".LockdBootReceiver") for name in receivers):
               raise SystemExit(f"LockdBootReceiver missing from Usage Access manifest: {receivers}")
+          if not any(name.endswith(".UsageAccessRecoveryAlarmReceiver") for name in receivers):
+              raise SystemExit(f"UsageAccessRecoveryAlarmReceiver missing from Usage Access manifest: {receivers}")
 
-          print("Usage Access variant isolation verified: monitor + boot recovery + permissions present; Accessibility declaration/class absent.")
+          print("Usage Access variant isolation verified: monitor + boot/alarm recovery + permissions present; Accessibility declaration/class absent.")
           PY
 
       - name: Upload Accessibility debug APK

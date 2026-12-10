@@ -48,6 +48,7 @@ import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.first
 
 /**
  * Usage Access prototype. Polls only app foreground-transition events; it never reads screen
@@ -103,6 +104,7 @@ class UsageAccessMonitoringService : Service(), LockShieldController {
 
     override fun onCreate() {
         super.onCreate()
+        isRunning = true
         windowManager = getSystemService(Context.WINDOW_SERVICE) as WindowManager
         LockShieldBridge.attach(this)
         createNotificationChannel()
@@ -117,9 +119,14 @@ class UsageAccessMonitoringService : Service(), LockShieldController {
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         // START_STICKY restarts have no original Intent. Rebuild foreground state from UsageEvents
         // and invalidate process-local authentication/grace state before monitoring resumes.
-        val isStickyRecovery = intent == null
-        if (isStickyRecovery) {
-            Log.i(TAG, "Restoring protection after a system-initiated service restart")
+        val isAlarmRecovery = intent?.action == UsageAccessRecoveryAlarm.ACTION_RESTART_MONITOR
+        val shouldRecoverForegroundState = intent == null || isAlarmRecovery
+        if (shouldRecoverForegroundState) {
+            Log.i(TAG, if (isAlarmRecovery) {
+                "Restoring protection after the delayed recovery alarm"
+            } else {
+                "Restoring protection after a system-initiated service restart"
+            })
             LockSession.clear()
             activePackage = null
             eventReducer?.reset()
@@ -130,6 +137,7 @@ class UsageAccessMonitoringService : Service(), LockShieldController {
         // it falls through to refresh the notification instead of bypassing authentication.
 
         if (!UsageAccessPermission.isReady(this)) {
+            UsageAccessRecoveryAlarm.cancel(this)
             stopSelf()
             return START_NOT_STICKY
         }
@@ -141,11 +149,36 @@ class UsageAccessMonitoringService : Service(), LockShieldController {
         }
         ServiceCompat.startForeground(this, NOTIFICATION_ID, buildNotification(), serviceType)
 
+        // Arm one one-shot watchdog while the user-enabled monitoring service is active.
+        // The receiver re-arms it only after rechecking consent, protection and permissions.
+        serviceScope.launch {
+            val settings = lockdRepository.settings.first()
+            if (UsageAccessRecoveryAlarmPolicy.shouldRestoreProtection(
+                    disclosureAccepted = settings.disclosureAccepted,
+                    protectionEnabled = settings.protectionEnabled,
+                    monitoringPermissionsReady = UsageAccessPermission.isReady(this@UsageAccessMonitoringService)
+                )
+            ) {
+                if (!UsageAccessRecoveryAlarm.scheduleNext(this@UsageAccessMonitoringService)) {
+                    Log.w(TAG, "Delayed restart is unavailable; grant Alarms & reminders access")
+                }
+            } else {
+                UsageAccessRecoveryAlarm.cancel(this@UsageAccessMonitoringService)
+            }
+        }
+
         if (settingsJob == null) {
             settingsJob = serviceScope.launch {
                 lockdRepository.settings.collect { settings ->
                     val enabled = settings.disclosureAccepted && settings.protectionEnabled
                     monitoringEnabled = enabled
+                    if (enabled && UsageAccessPermission.isReady(this@UsageAccessMonitoringService)) {
+                        if (!UsageAccessRecoveryAlarm.scheduleNext(this@UsageAccessMonitoringService)) {
+                            Log.w(TAG, "Delayed restart is unavailable; exact-alarm access is not granted")
+                        }
+                    } else {
+                        UsageAccessRecoveryAlarm.cancel(this@UsageAccessMonitoringService)
+                    }
                     if (!enabled) {
                         lockdRepository.clearAllBackgroundGracePeriods()
                         LockSession.clear()
@@ -163,7 +196,7 @@ class UsageAccessMonitoringService : Service(), LockShieldController {
             val keyguardManager = getSystemService(Context.KEYGUARD_SERVICE) as KeyguardManager
             lastQueriedUntil = UsageEventRecoveryPolicy.initialQueryStartTime(
                 now = now,
-                isStickyRecovery = isStickyRecovery,
+                shouldRecoverForegroundState = shouldRecoverForegroundState,
                 isInteractive = powerManager.isInteractive,
                 isKeyguardLocked = keyguardManager.isKeyguardLocked
             )
@@ -171,12 +204,13 @@ class UsageAccessMonitoringService : Service(), LockShieldController {
                 // A fresh monitoring session must never inherit a previous background grace
                 // window, whether Android restarted the service or the user re-enabled it.
                 lockdRepository.clearAllBackgroundGracePeriods()
-                var recoveringForegroundState = isStickyRecovery
+                var recoveringForegroundState = shouldRecoverForegroundState
                 while (isActive) {
                     if (monitoringEnabled) {
                         if (!UsageAccessPermission.isReady(this@UsageAccessMonitoringService)) {
                             Log.w(TAG, "Usage or overlay access was revoked; stopping protection")
                             lockdRepository.clearAllBackgroundGracePeriods()
+                            UsageAccessRecoveryAlarm.cancel(this@UsageAccessMonitoringService)
                             stopSelf()
                             break
                         }
@@ -187,6 +221,7 @@ class UsageAccessMonitoringService : Service(), LockShieldController {
                             if (recoveryQueryCompleted) recoveringForegroundState = false
                         } catch (error: SecurityException) {
                             Log.e(TAG, "Usage event access failed; stopping protection", error)
+                            UsageAccessRecoveryAlarm.cancel(this@UsageAccessMonitoringService)
                             stopSelf()
                             break
                         } catch (error: RuntimeException) {
@@ -562,6 +597,7 @@ class UsageAccessMonitoringService : Service(), LockShieldController {
     }
 
     override fun onDestroy() {
+        isRunning = false
         monitoringEnabled = false
         removeShield()
         settingsJob?.cancel()
@@ -579,6 +615,10 @@ class UsageAccessMonitoringService : Service(), LockShieldController {
     override fun onBind(intent: Intent?): IBinder? = null
 
     companion object {
+        @Volatile
+        var isRunning: Boolean = false
+            private set
+
         private const val TAG = "LockdUsageAccess"
         private const val CHANNEL_ID = "lockd_protection"
         private const val NOTIFICATION_ID = 8102

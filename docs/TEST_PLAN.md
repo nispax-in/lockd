@@ -89,3 +89,14 @@ This plan is required before Lockd should be considered reliable. Passing pure J
 - Reboot with monitoring consent and protection enabled and both required permissions granted. Confirm protection resumes after boot.
 - Reboot with protection disabled or either required permission revoked. Confirm the boot receiver does not start monitoring.
 - Use Android Task Manager Active apps → Stop. Confirm the process does not claim to restart immediately; manually open Lockd and verify its monitoring notification returns. This is an Android OS boundary, not something to bypass with retry alarms.
+
+
+## Five-minute recovery alarm tests
+
+- Confirm the Usage Access merged manifest contains SCHEDULE_EXACT_ALARM and a non-exported UsageAccessRecoveryAlarmReceiver.
+- On Android 12+, leave Alarms & reminders access denied. Confirm the Enable delayed recovery action opens the correct per-app special-access screen and monitoring remains functional without watchdog claims.
+- Grant Alarms & reminders access and return to Lockd. Confirm the next five-minute alarm is armed (inspect dumpsys alarm) and the active-protection screen reports delayed recovery available.
+- Use Task Manager Stop while Lockd is foreground and wait for the scheduled alarm. Verify the receiver launches the monitoring FGS, re-arms the next watchdog, and a foreground protected app is reconstructed and shielded after recovery.
+- Disable protection or revoke consent. Verify the watchdog alarm is cancelled and cannot restart monitoring.
+- Verify Settings → Force stop removes the alarm and does not trigger a delayed restart.
+- Repeat with screen-off/Doze and Motorola battery-management settings. Record actual delay; exact-alarm delivery is not a universal five-minute guarantee under power management.

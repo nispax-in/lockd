@@ -76,7 +76,9 @@ fun MainScreen(
     viewModel: LockdViewModel,
     onOpenMonitoringSettings: () -> Unit,
     onProtectionChanged: (Boolean) -> Unit,
-    onRevokeConsent: () -> Unit
+    onRevokeConsent: () -> Unit,
+    recoveryAlarmAccessGranted: Boolean,
+    onOpenRecoveryAlarmSettings: () -> Unit
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     var showingSettings by rememberSaveable { mutableStateOf(false) }
@@ -104,6 +106,8 @@ fun MainScreen(
                         onSetLocked = viewModel::setLocked,
                         onSetProtection = onProtectionChanged,
                         onRevokeConsent = onRevokeConsent,
+                        recoveryAlarmAccessGranted = recoveryAlarmAccessGranted,
+                        onOpenRecoveryAlarmSettings = onOpenRecoveryAlarmSettings,
                         onOpenMonitoringSettings = onOpenMonitoringSettings,
                         onOpenSettings = { showingSettings = true }
                     )
@@ -199,6 +203,8 @@ private fun AppProtectionScreen(
     onSetLocked: (String, Boolean) -> Unit,
     onSetProtection: (Boolean) -> Unit,
     onRevokeConsent: () -> Unit,
+    recoveryAlarmAccessGranted: Boolean,
+    onOpenRecoveryAlarmSettings: () -> Unit,
     onOpenMonitoringSettings: () -> Unit,
     onOpenSettings: () -> Unit
 ) {
@@ -293,6 +299,45 @@ private fun AppProtectionScreen(
                         )
                         androidx.compose.material3.TextButton(onClick = onOpenMonitoringSettings) { Text("Manage") }
                         androidx.compose.material3.TextButton(onClick = onRevokeConsent) { Text("Revoke consent") }
+                    }
+                }
+            }
+            if (usageBackend && state.settings.disclosureAccepted &&
+                state.settings.protectionEnabled && state.monitoringAccessEnabled
+            ) {
+                Spacer(Modifier.height(10.dp))
+                Card(
+                    colors = CardDefaults.cardColors(containerColor = Color(0xFF17181D)),
+                    shape = RoundedCornerShape(14.dp)
+                ) {
+                    Row(
+                        Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(Modifier.weight(1f)) {
+                            Text("Delayed recovery", fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
+                            Text(
+                                if (recoveryAlarmAccessGranted) {
+                                    "A scheduled check can restore monitoring about 5 minutes after Android stops Lockd."
+                                } else {
+                                    "Allow Alarms & reminders to enable the five-minute recovery check."
+                                },
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                fontSize = 12.sp
+                            )
+                        }
+                        if (!recoveryAlarmAccessGranted) {
+                            androidx.compose.material3.TextButton(onClick = onOpenRecoveryAlarmSettings) {
+                                Text("Enable")
+                            }
+                        } else {
+                            Icon(
+                                Icons.Outlined.Lock,
+                                contentDescription = "Delayed recovery enabled",
+                                tint = Color(0xFFBFC0C8),
+                                modifier = Modifier.size(18.dp)
+                            )
+                        }
                     }
                 }
             }
