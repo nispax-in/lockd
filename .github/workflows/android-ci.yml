@@ -99,6 +99,7 @@ jobs:
               "android.permission.FOREGROUND_SERVICE",
               "android.permission.FOREGROUND_SERVICE_SPECIAL_USE",
               "android.permission.POST_NOTIFICATIONS",
+              "android.permission.RECEIVE_BOOT_COMPLETED",
           }
           missing = required - permissions
           if missing:
@@ -112,13 +113,23 @@ jobs:
                   apk.read(name) for name in apk.namelist() if name.endswith(".dex")
               )
           usage_descriptor = b"Lcom/nispax/lockd/service/UsageAccessMonitoringService;"
+          boot_descriptor = b"Lcom/nispax/lockd/service/LockdBootReceiver;"
           accessibility_descriptor = b"Lcom/nispax/lockd/service/AppLockAccessibilityService;"
           if usage_descriptor not in dex_data:
               raise SystemExit("UsageAccessMonitoringService class is missing from APK DEX")
+          if boot_descriptor not in dex_data:
+              raise SystemExit("LockdBootReceiver class is missing from Usage Access APK DEX")
           if accessibility_descriptor in dex_data:
               raise SystemExit("Accessibility service class leaked into Usage Access APK DEX")
 
-          print("Usage Access variant isolation verified: service + permissions present; Accessibility declaration/class absent.")
+          receivers = {
+              item.get(ANDROID + "name", "")
+              for item in usage.find("application").findall("receiver")
+          }
+          if not any(name.endswith(".LockdBootReceiver") for name in receivers):
+              raise SystemExit(f"LockdBootReceiver missing from Usage Access manifest: {receivers}")
+
+          print("Usage Access variant isolation verified: monitor + boot recovery + permissions present; Accessibility declaration/class absent.")
           PY
 
       - name: Upload Accessibility debug APK

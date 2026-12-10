@@ -163,6 +163,7 @@ class UsageAccessMonitoringService : Service(), LockShieldController {
             val keyguardManager = getSystemService(Context.KEYGUARD_SERVICE) as KeyguardManager
             lastQueriedUntil = UsageEventRecoveryPolicy.initialQueryStartTime(
                 now = now,
+                isStickyRecovery = isStickyRecovery,
                 isInteractive = powerManager.isInteractive,
                 isKeyguardLocked = keyguardManager.isKeyguardLocked
             )
@@ -170,6 +171,7 @@ class UsageAccessMonitoringService : Service(), LockShieldController {
                 // A fresh monitoring session must never inherit a previous background grace
                 // window, whether Android restarted the service or the user re-enabled it.
                 lockdRepository.clearAllBackgroundGracePeriods()
+                var recoveringForegroundState = isStickyRecovery
                 while (isActive) {
                     if (monitoringEnabled) {
                         if (!UsageAccessPermission.isReady(this@UsageAccessMonitoringService)) {
@@ -179,7 +181,10 @@ class UsageAccessMonitoringService : Service(), LockShieldController {
                             break
                         }
                         try {
-                            pollUsageEvents()
+                            val recoveryQueryCompleted = pollUsageEvents(
+                                recoverForegroundState = recoveringForegroundState
+                            )
+                            if (recoveryQueryCompleted) recoveringForegroundState = false
                         } catch (error: SecurityException) {
                             Log.e(TAG, "Usage event access failed; stopping protection", error)
                             stopSelf()
@@ -195,12 +200,11 @@ class UsageAccessMonitoringService : Service(), LockShieldController {
         return START_STICKY
     }
 
-    private suspend fun pollUsageEvents() {
+    private suspend fun pollUsageEvents(recoverForegroundState: Boolean = false): Boolean {
         val now = System.currentTimeMillis()
         val begin = lastQueriedUntil
-        if (now <= begin) return
-
-        val events = usageStatsManager.queryEvents(begin, now) ?: return
+        if (now <= begin) return false
+        val events = usageStatsManager.queryEvents(begin, now) ?: return false
         val foregroundType = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             UsageEvents.Event.ACTIVITY_RESUMED
         } else {
@@ -208,13 +212,20 @@ class UsageAccessMonitoringService : Service(), LockShieldController {
             UsageEvents.Event.MOVE_TO_FOREGROUND
         }
         val reducer = getOrCreateReducer(foregroundType)
+        val recoveryState = if (recoverForegroundState) UsageEventRecoveryState() else null
         val event = UsageEvents.Event()
         while (events.hasNextEvent()) {
             events.getNextEvent(event)
             val transition = reducer.onEvent(event.eventType, event.packageName) ?: continue
-            processTransition(transition)
+            if (recoveryState != null) recoveryState.apply(transition) else processTransition(transition)
         }
         lastQueriedUntil = now
+        // Rebuild history silently and evaluate only the final foreground package.
+        if (recoveryState != null) {
+            activePackage = recoveryState.foregroundPackage
+            processForegroundPackage(activePackage)
+        }
+        return true
     }
 
     private fun getOrCreateReducer(foregroundType: Int): UsageForegroundEventReducer {
@@ -244,7 +255,15 @@ class UsageAccessMonitoringService : Service(), LockShieldController {
             is ForegroundTracker.Result.SameApp -> activePackage = transition.packageName
         }
 
-        val target = activePackage ?: return
+        processForegroundPackage(activePackage)
+    }
+
+    private suspend fun processForegroundPackage(packageName: String?) {
+        val target = packageName
+        if (target == null) {
+            withContext(Dispatchers.Main) { removeShield() }
+            return
+        }
         if (!lockdRepository.isLocked(target)) {
             lockdRepository.clearBackgroundGracePeriod(target)
             withContext(Dispatchers.Main) { removeShield() }

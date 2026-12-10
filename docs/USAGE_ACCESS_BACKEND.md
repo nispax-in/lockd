@@ -52,3 +52,11 @@ Provide a separate comparison APK that does not declare an AccessibilityService.
 - Merged Usage Access manifest has the Usage Access, overlay and special-use FGS declarations.
 - Manual test on Motorola Edge 50 Pro / Android 16 confirms setup, notification, locked-app launch, correct/incorrect PIN, transient surfaces, Home, screen-off/on, swipe-away, process restart, app permission revocation and battery management.
 - Compare the first-frame delay against the Accessibility backend. Do not claim the Usage Access implementation is a safe drop-in replacement unless the device tests support that conclusion.
+
+
+## Service recovery and current foreground reconstruction
+
+- A normal user launch or permission-driven service start begins Usage Events polling at the current time. It does not replay old foreground events or flash shields for apps used earlier.
+- After Android recreates the service through `START_STICKY` with a null start Intent, Lockd replays recent foreground events silently and evaluates only the final foreground package.
+- The Usage Access variant restores protection after `BOOT_COMPLETED` and `MY_PACKAGE_REPLACED` only when monitoring consent, protection enablement, Usage Access and overlay permission are still present.
+- Android 13+ Task Manager **Active apps → Stop** kills the entire process, clears its task and notification, and sends no callback. A third-party app cannot reliably relaunch itself immediately from that explicit OS stop. Protection resumes when the user next opens Lockd.

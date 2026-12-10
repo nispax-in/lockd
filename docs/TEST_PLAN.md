@@ -80,3 +80,12 @@ This plan is required before Lockd should be considered reliable. Passing pure J
 - Accessibility disclosure and Play Console declaration are reviewed against current policy for the Accessibility build.
 - The specialUse foreground-service justification and overlay/Usage Access declarations are reviewed separately for the Usage Access build.
 - App locker limitations and the fact that users can disable/uninstall Lockd remain documented.
+
+
+## Recovery regression checks
+
+- Launch Lockd normally after recently using several protected apps. The home screen must not flash PIN shields for historical apps.
+- Recreate the Usage Access service through a system sticky restart while a protected app is foreground. Replay must not show intermediate shields and must evaluate only the final foreground package.
+- Reboot with monitoring consent and protection enabled and both required permissions granted. Confirm protection resumes after boot.
+- Reboot with protection disabled or either required permission revoked. Confirm the boot receiver does not start monitoring.
+- Use Android Task Manager Active apps → Stop. Confirm the process does not claim to restart immediately; manually open Lockd and verify its monitoring notification returns. This is an Android OS boundary, not something to bypass with retry alarms.

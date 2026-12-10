@@ -163,10 +163,18 @@ private fun AppProtectionScreen(
     var disclosureChecked by remember(state.settings.disclosureAccepted) { mutableStateOf(state.settings.disclosureAccepted) }
     val usageBackend = BuildConfig.USAGE_ACCESS_BACKEND
     val canConfigure = state.settings.hasPin && state.settings.disclosureAccepted && state.monitoringAccessEnabled
-    val filteredApps = remember(state.apps, search) {
-        if (search.isBlank()) state.apps else state.apps.filter {
-            it.label.contains(search, ignoreCase = true) || it.packageName.contains(search, ignoreCase = true)
-        }
+    val protectedApps = remember(state.apps, state.settings.lockedPackages) {
+        state.apps.filter { it.packageName in state.settings.lockedPackages }
+    }
+    val availableApps = remember(state.apps, state.settings.lockedPackages, search) {
+        state.apps.asSequence()
+            .filterNot { it.packageName in state.settings.lockedPackages }
+            .filter {
+                search.isBlank() ||
+                    it.label.contains(search, ignoreCase = true) ||
+                    it.packageName.contains(search, ignoreCase = true)
+            }
+            .toList()
     }
 
     val monitorTitle = if (usageBackend) "Usage Access monitoring" else "Accessibility access"
@@ -291,48 +299,70 @@ private fun AppProtectionScreen(
                         }
                     }
                 }
-            } else {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text("Protected apps", style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
-                    Text("${state.settings.lockedPackages.size} locked", color = Color(0xFFF2F2F4), fontSize = 12.sp)
-                }
-                Spacer(Modifier.height(12.dp))
-                OutlinedTextField(
-                    value = search,
-                    onValueChange = { search = it },
-                    modifier = Modifier.fillMaxWidth(),
-                    singleLine = true,
-                    placeholder = { Text("Search installed apps") },
-                    leadingIcon = { Icon(Icons.Outlined.Search, contentDescription = null) },
-                    colors = OutlinedTextFieldDefaults.colors(
-                        focusedTextColor = Color(0xFFF2F2F4),
-                        unfocusedTextColor = Color(0xFFF2F2F4),
-                        focusedContainerColor = Color(0xEE121317),
-                        unfocusedContainerColor = Color(0xEE121317),
-                        focusedPlaceholderColor = Color(0xFFBFC0C8),
-                        unfocusedPlaceholderColor = Color(0xFFBFC0C8),
-                        focusedLeadingIconColor = Color(0xFFD9DAE0),
-                        unfocusedLeadingIconColor = Color(0xFFD9DAE0),
-                        focusedBorderColor = Color(0xFFE1E1E7),
-                        unfocusedBorderColor = Color(0xFF8C8D96),
-                        cursorColor = Color.White
-                    ),
-                    shape = RoundedCornerShape(14.dp)
-                )
             }
         }
 
         if (state.settings.disclosureAccepted && state.monitoringAccessEnabled) {
-            if (state.loadingApps) {
-                Text("Loading apps…", color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(24.dp))
-            } else if (filteredApps.isEmpty()) {
-                Text("No matching apps.", color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(24.dp))
-            } else {
-                LazyColumn(Modifier.fillMaxSize(), contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 20.dp, vertical = 6.dp)) {
-                    items(filteredApps, key = LaunchableApp::packageName) { app ->
-                        AppRow(app, app.packageName in state.settings.lockedPackages, canConfigure, onSetLocked)
+            LazyColumn(
+                Modifier.fillMaxSize(),
+                contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 20.dp, vertical = 8.dp)
+            ) {
+                item(key = "protected_apps_header") {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text("Protected apps", style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
+                        Text("${protectedApps.size} protected", color = Color(0xFFF2F2F4), fontSize = 12.sp)
+                    }
+                    Text("Manage apps that currently require your Lockd PIN.", color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        fontSize = 12.sp, modifier = Modifier.padding(top = 4.dp, bottom = 8.dp))
+                }
+                if (state.loadingApps) {
+                    item(key = "protected_apps_loading") {
+                        Text("Loading apps…", color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(vertical = 16.dp))
+                    }
+                } else if (protectedApps.isEmpty()) {
+                    item(key = "protected_apps_empty") {
+                        Text("No protected apps yet. Add apps from the list below.", color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(vertical = 12.dp))
+                    }
+                } else {
+                    items(protectedApps, key = LaunchableApp::packageName) { app ->
+                        AppRow(app, locked = true, enabled = canConfigure, onSetLocked = onSetLocked)
                     }
                 }
+                item(key = "available_apps_header") {
+                    Spacer(Modifier.height(18.dp))
+                    Text("Add apps", style = MaterialTheme.typography.titleLarge)
+                    Text("Choose installed apps to protect.", color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        fontSize = 12.sp, modifier = Modifier.padding(top = 4.dp, bottom = 10.dp))
+                }
+                item(key = "app_search") {
+                    OutlinedTextField(value = search, onValueChange = { search = it }, modifier = Modifier.fillMaxWidth(),
+                        singleLine = true, placeholder = { Text("Search installed apps") },
+                        leadingIcon = { Icon(Icons.Outlined.Search, contentDescription = null) },
+                        colors = OutlinedTextFieldDefaults.colors(
+                            focusedTextColor = Color(0xFFF2F2F4), unfocusedTextColor = Color(0xFFF2F2F4),
+                            focusedContainerColor = Color(0xEE121317), unfocusedContainerColor = Color(0xEE121317),
+                            focusedPlaceholderColor = Color(0xFFBFC0C8), unfocusedPlaceholderColor = Color(0xFFBFC0C8),
+                            focusedLeadingIconColor = Color(0xFFD9DAE0), unfocusedLeadingIconColor = Color(0xFFD9DAE0),
+                            focusedBorderColor = Color(0xFFE1E1E7), unfocusedBorderColor = Color(0xFF8C8D96),
+                            cursorColor = Color.White
+                        ), shape = RoundedCornerShape(14.dp))
+                }
+                if (state.loadingApps) {
+                    item(key = "available_apps_loading") {
+                        Text("Loading installed apps…", color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(vertical = 16.dp))
+                    }
+                } else if (availableApps.isEmpty()) {
+                    item(key = "available_apps_empty") {
+                        Text(if (search.isBlank()) "All available apps are already protected." else "No unprotected apps match your search.",
+                            color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(vertical = 16.dp))
+                    }
+                } else {
+                    items(availableApps, key = LaunchableApp::packageName) { app ->
+                        AppRow(app, locked = false, enabled = canConfigure, onSetLocked = onSetLocked)
+                    }
+                }
+                item(key = "list_bottom_space") { Spacer(Modifier.height(16.dp)) }
             }
         }
     }

@@ -10,10 +10,11 @@ internal object UsageEventRecoveryPolicy {
 
     fun initialQueryStartTime(
         now: Long,
+        isStickyRecovery: Boolean,
         isInteractive: Boolean,
         isKeyguardLocked: Boolean
     ): Long {
-        if (!isInteractive || isKeyguardLocked) return now
+        if (!isStickyRecovery || !isInteractive || isKeyguardLocked) return now
         return (now - LOOKBACK_MILLIS).coerceAtLeast(0L)
     }
 }
