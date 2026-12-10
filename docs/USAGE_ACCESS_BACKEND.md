@@ -9,7 +9,7 @@ Provide a separate comparison APK that does not declare an AccessibilityService.
 - Custom Gradle build type: usageAccess.
 - Application ID: com.nispax.lockd.usage (separate from the Accessibility and debug APKs).
 - Variant manifest removes .service.AppLockAccessibilityService using a manifest-merger remove marker.
-- Variant manifest adds PACKAGE_USAGE_STATS, SYSTEM_ALERT_WINDOW, FOREGROUND_SERVICE, FOREGROUND_SERVICE_SPECIAL_USE and POST_NOTIFICATIONS.
+- Variant manifest adds PACKAGE_USAGE_STATS, SYSTEM_ALERT_WINDOW, FOREGROUND_SERVICE, FOREGROUND_SERVICE_SPECIAL_USE, POST_NOTIFICATIONS and RECEIVE_BOOT_COMPLETED.
 - The original debug and release build types retain the Accessibility implementation.
 
 ## Runtime flow
@@ -20,7 +20,7 @@ Provide a separate comparison APK that does not declare an AccessibilityService.
 4. When consent, protection state and both special accesses are active, the Activity starts UsageAccessMonitoringService while the app is visible.
 5. The service immediately enters foreground with an ongoing notification and a Stop protection action. Android 14+ starts it using the declared specialUse type and subtype.
 6. The service runs as a sticky foreground service. On every fresh monitoring session, it clears process-local authentication and persisted background grace windows before monitoring resumes. This applies to both system-initiated sticky restarts and manual re-enabling.
-7. At startup, the service replays up to 24 hours of foreground transition history so a protected app that remained open longer than a few seconds is not missed. It skips historical replay while the display is off or keyguard is showing, preventing an old app from being treated as foreground on the lock screen.
+7. On an ordinary user launch or permission-driven service start, polling begins at the current time; old foreground history is not replayed. Only a START_STICKY recreation with a null Intent replays up to 24 hours of events, rebuilding the final foreground package silently before evaluating one shield. Sticky recovery skips historical replay while the display is off or keyguard is showing.
 8. The service polls UsageStatsManager.queryEvents() every 350 ms and consumes only the ACTIVITY_RESUMED (API 29+) / MOVE_TO_FOREGROUND (older APIs) package transitions.
 9. UsageForegroundEventReducer feeds the existing pure ForegroundTracker, preserving the package-transition semantics and system/IME exclusions used by the Accessibility backend.
 10. When a selected package becomes active, the service adds a touchable TYPE_APPLICATION_OVERLAY shield with Lockd PIN entry. The shield also offers a Lockd-owned Activity for biometric unlock or PIN recovery. A valid Lockd PIN or enrolled strong biometric unlocks only that package's in-memory session. Home, screen-off, app changes and service teardown clear the relevant session state.
