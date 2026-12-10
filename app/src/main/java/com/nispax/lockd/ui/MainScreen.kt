@@ -23,6 +23,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
@@ -82,6 +83,9 @@ fun MainScreen(
     Surface(Modifier.fillMaxSize(), color = Color(0xFF08090B)) {
         Box(Modifier.fillMaxSize()) {
             VelvetHazeBackground(Modifier.fillMaxSize())
+            if (!state.settings.hasPin) {
+                Box(Modifier.fillMaxSize().background(Color(0xC908090B)))
+            }
             Box(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing).imePadding()) {
                 if (!state.settings.hasPin) {
                     PinSetupScreen(onCreatePin = viewModel::setPin)
@@ -112,28 +116,59 @@ private fun PinSetupScreen(onCreatePin: (String) -> Unit) {
     var pin by remember { mutableStateOf("") }
     var confirmation by remember { mutableStateOf("") }
     var error by remember { mutableStateOf<String?>(null) }
+    val pinFieldColors = OutlinedTextFieldDefaults.colors(
+        focusedTextColor = Color.White,
+        unfocusedTextColor = Color.White,
+        focusedContainerColor = Color(0xEE121317),
+        unfocusedContainerColor = Color(0xEE121317),
+        focusedLabelColor = Color(0xFFE6E6EB),
+        unfocusedLabelColor = Color(0xFFBFC0C8),
+        focusedBorderColor = Color(0xFFE1E1E7),
+        unfocusedBorderColor = Color(0xFF85868F),
+        cursorColor = Color.White
+    )
     Column(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 28.dp),
         verticalArrangement = Arrangement.Center
     ) {
         BrandMark()
         Spacer(Modifier.height(34.dp))
-        Text("Set your Lockd PIN", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.SemiBold)
+        Text(
+            "Set your Lockd PIN",
+            style = MaterialTheme.typography.headlineMedium,
+            fontWeight = FontWeight.SemiBold,
+            color = Color(0xFFF7F7F8)
+        )
         Spacer(Modifier.height(8.dp))
-        Text("This is separate from your phone’s screen-lock PIN.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(
+            "This is separate from your phone’s screen-lock PIN.",
+            color = Color(0xFFE0E0E5)
+        )
         Spacer(Modifier.height(24.dp))
         OutlinedTextField(
-            value = pin, onValueChange = { pin = it.filter { char -> char in '0'..'9' }.take(12); error = null },
-            modifier = Modifier.fillMaxWidth(), label = { Text("New PIN") }, singleLine = true,
-            visualTransformation = PasswordVisualTransformation(), keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword)
+            value = pin,
+            onValueChange = { pin = it.filter { char -> char in '0'..'9' }.take(12); error = null },
+            modifier = Modifier.fillMaxWidth(),
+            label = { Text("New PIN") },
+            singleLine = true,
+            visualTransformation = PasswordVisualTransformation(),
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
+            colors = pinFieldColors,
+            shape = RoundedCornerShape(14.dp)
         )
         Spacer(Modifier.height(12.dp))
         OutlinedTextField(
-            value = confirmation, onValueChange = { confirmation = it.filter { char -> char in '0'..'9' }.take(12); error = null },
-            modifier = Modifier.fillMaxWidth(), label = { Text("Confirm PIN") }, singleLine = true,
-            visualTransformation = PasswordVisualTransformation(), keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword)
+            value = confirmation,
+            onValueChange = { confirmation = it.filter { char -> char in '0'..'9' }.take(12); error = null },
+            modifier = Modifier.fillMaxWidth(),
+            label = { Text("Confirm PIN") },
+            singleLine = true,
+            visualTransformation = PasswordVisualTransformation(),
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
+            colors = pinFieldColors,
+            shape = RoundedCornerShape(14.dp)
         )
-        error?.let { Text(it, color = Color(0xFFE18B8B), modifier = Modifier.padding(top = 10.dp)) }
+        error?.let { Text(it, color = Color(0xFFFF9A9A), modifier = Modifier.padding(top = 10.dp)) }
         Spacer(Modifier.height(22.dp))
         Button(
             onClick = {
@@ -142,10 +177,16 @@ private fun PinSetupScreen(onCreatePin: (String) -> Unit) {
                     pin != confirmation -> error = "The PINs do not match."
                     else -> onCreatePin(pin)
                 }
-            }, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp), shape = RoundedCornerShape(14.dp)
+            },
+            modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+            shape = RoundedCornerShape(14.dp)
         ) { Text("Create PIN") }
         Spacer(Modifier.height(12.dp))
-        Text("Your PIN is stored as a salted PBKDF2 verifier, not as readable text.", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp)
+        Text(
+            "Your PIN is stored as a salted PBKDF2 verifier, not as readable text.",
+            color = Color(0xFFBFC0C8),
+            fontSize = 12.sp
+        )
     }
 }
 
@@ -498,6 +539,6 @@ private fun BrandMark() {
         painter = painterResource(com.nispax.lockd.R.drawable.lockd_logo),
         contentDescription = "Lockd logo",
         contentScale = ContentScale.Fit,
-        modifier = Modifier.size(72.dp)
+        modifier = Modifier.size(72.dp).clip(CircleShape).background(Color.Black)
     )
 }
