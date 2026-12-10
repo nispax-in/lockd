@@ -83,9 +83,11 @@ fun MainScreen(
     Surface(Modifier.fillMaxSize(), color = Color(0xFF08090B)) {
         Box(Modifier.fillMaxSize()) {
             VelvetHazeBackground(Modifier.fillMaxSize())
-            if (!state.settings.hasPin) {
-                Box(Modifier.fillMaxSize().background(Color(0xC908090B)))
-            }
+            Box(
+                Modifier.fillMaxSize().background(
+                    if (state.settings.hasPin) Color(0x9908090B) else Color(0xC908090B)
+                )
+            )
             Box(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing).imePadding()) {
                 if (!state.settings.hasPin) {
                     PinSetupScreen(onCreatePin = viewModel::setPin)
@@ -243,7 +245,7 @@ private fun AppProtectionScreen(
                     painter = painterResource(com.nispax.lockd.R.drawable.lockd_logo),
                     contentDescription = "Lockd logo",
                     contentScale = ContentScale.Fit,
-                    modifier = Modifier.size(52.dp)
+                    modifier = Modifier.size(52.dp).clip(CircleShape).background(Color.Black)
                 )
             }
             Spacer(Modifier.height(20.dp))
@@ -345,7 +347,7 @@ private fun AppProtectionScreen(
 
         if (state.settings.disclosureAccepted && state.monitoringAccessEnabled) {
             LazyColumn(
-                Modifier.fillMaxSize(),
+                Modifier.weight(1f).fillMaxWidth(),
                 contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 20.dp, vertical = 8.dp)
             ) {
                 item(key = "protected_apps_header") {
